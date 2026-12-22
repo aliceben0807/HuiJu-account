@@ -81,9 +81,20 @@
   }
   function firebaseRestore() {
     return postSession('/api/session/restore').then(function (res) {
-      if (res && res.customToken) return firebase.auth().signInWithCustomToken(res.customToken);
+      var el = $('login-diag');
+      if (el) el.textContent += '｜restore 回應：' + (res ? (res.customToken ? '有 token' : '無 token') : '空');
+      if (res && res.customToken) {
+        return firebase.auth().signInWithCustomToken(res.customToken).catch(function (e) {
+          if (el) el.textContent += '｜token 登入失敗：' + (e && e.message ? e.message : e);
+          return null;
+        });
+      }
       return null;
-    }).catch(function () { return null; });
+    }).catch(function (e) {
+      var el = $('login-diag');
+      if (el) el.textContent += '｜restore 失敗：' + (e && e.message ? e.message : e);
+      return null;
+    });
   }
   function googleLogin() {
     // 改走伺服器端 OAuth（_worker.js /api/auth/google）：Firebase 官方 handler 的
@@ -466,7 +477,15 @@
     /* 正式模式：先註冊登入狀態監聽，登入成功後才載入 Firestore 資料。
        （舊版先載資料再註冊監聽：未登入時資料讀取被 Rules 拒絕，監聽永遠沒註冊，
        登入永遠無法完成——2026-12-22 查出的根本原因。） */
+    function diag(msg) {
+      var el = $('login-diag');
+      if (el) el.textContent += '｜' + msg;
+      console.log('[diag]', msg);
+    }
+    diag('程式啟動');
+    if (typeof firebase === 'undefined') { diag('Firebase SDK 未載入'); showLogin(); return; }
     firebase.initializeApp(CFG.FIREBASE_CONFIG);
+    diag('Firebase 已初始化');
     store = new S.FirestoreStore(firebase);
     var storeReady = null;
     function ensureStore() {
@@ -485,6 +504,7 @@
     }
     firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(function () {});
     firebase.auth().onAuthStateChanged(function (user) {
+      diag(user ? '登入狀態：有使用者' : '登入狀態：無使用者');
       if (user) {
         if (CFG.ALLOWED_EMAILS.indexOf(user.email) < 0) {
           $('login-err-fb').textContent = '此帳號不在白名單內。';
@@ -492,15 +512,21 @@
           showLogin();
           return;
         }
-        firebaseLoginFlow(user).then(function () { return ensureStore(); }).then(function () {
+        firebaseLoginFlow(user).then(function () { diag('session 已確認'); return ensureStore(); }).then(function () {
+          diag('資料載入完成');
           enterApp({ email: user.email });
         }).catch(function (e) {
           console.error(e);
+          diag('進入失敗：' + (e && e.message ? e.message : e));
           $('login-err-fb').textContent = '登入失敗：' + (e && e.message ? e.message : e);
           showLogin();
         });
       } else {
-        firebaseRestore().then(function (u) { if (!u) showLogin(); });
+        diag('嘗試以通行證恢復');
+        firebaseRestore().then(function (u) {
+          diag(u ? '恢復成功' : '恢復無結果');
+          if (!u) showLogin();
+        });
       }
     });
   });
