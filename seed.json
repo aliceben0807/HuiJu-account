@@ -76,7 +76,7 @@
   {
    "entity": "rental",
    "id": "acc-r-rent",
-   "name": "租金收入",
+   "name": "租金收入－套房",
    "nature": "損益"
   },
   {
@@ -144,6 +144,20 @@
    "id": "acc-u-labor",
    "name": "水電師傅薪資",
    "nature": "損益"
+  },
+  {
+   "id": "acc-r-shop",
+   "entity": "rental",
+   "name": "租金收入－店面",
+   "nature": "損益",
+   "active": true
+  },
+  {
+   "id": "acc-r-electric",
+   "entity": "rental",
+   "name": "電費收入",
+   "nature": "損益",
+   "active": true
   }
  ],
  "bankAccounts": [
@@ -264,6 +278,30 @@
    "entity": "hotel",
    "name": "藏闊濱海館",
    "active": true
+  },
+  {
+   "id": "dim-rental-zhongshan",
+   "entity": "rental",
+   "name": "中山路五段222巷",
+   "active": true
+  },
+  {
+   "id": "dim-rental-cian",
+   "entity": "rental",
+   "name": "慈安路80號",
+   "active": true
+  },
+  {
+   "id": "dim-rental-xinxing",
+   "entity": "rental",
+   "name": "新興路212號",
+   "active": true
+  },
+  {
+   "id": "dim-rental-chenghuang",
+   "entity": "rental",
+   "name": "城隍街4樓",
+   "active": true
   }
  ],
  "flows": [],
@@ -323,7 +361,7 @@
    "type": "keyword"
   },
   {
-   "account": "租金收入",
+   "account": "租金收入－套房",
    "entity": "rental",
    "id": "rule-kw-rent",
    "match": "租金",
