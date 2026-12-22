@@ -166,10 +166,11 @@ async function handleAuth(request, env, url) {
     });
   }
   if (url.pathname === '/api/auth/callback') {
-    const fail = new Response(null, { status: 302, headers: { 'Location': '/?err=auth' } });
+    const failWith = (why) => new Response(null, { status: 302, headers: { 'Location': '/?err=' + why } });
+    const fail = failWith('auth');
     const code = url.searchParams.get('code');
     const state = url.searchParams.get('state');
-    if (!code || !state || state !== readNamedCookie(request, OAUTH_STATE_COOKIE)) return fail;
+    if (!code || !state || state !== readNamedCookie(request, OAUTH_STATE_COOKIE)) return failWith('state');
     try {
       const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
         method: 'POST',
@@ -182,14 +183,14 @@ async function handleAuth(request, env, url) {
           grant_type: 'authorization_code'
         })
       });
-      if (!tokenRes.ok) return fail;
+      if (!tokenRes.ok) return failWith('token');
       const tokens = await tokenRes.json();
-      if (!tokens.id_token) return fail;
+      if (!tokens.id_token) return failWith('token2');
       const infoRes = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(tokens.id_token));
-      if (!infoRes.ok) return fail;
+      if (!infoRes.ok) return failWith('verify');
       const info = await infoRes.json();
       const email = String(info.email || '').toLowerCase();
-      if (info.aud !== GOOGLE_CLIENT_ID || info.email_verified !== 'true') return fail;
+      if (info.aud !== GOOGLE_CLIENT_ID || info.email_verified !== 'true') return failWith('verify2');
       if (ALLOWED_EMAILS.indexOf(email) < 0) {
         return new Response(null, { status: 302, headers: { 'Location': '/?err=denied' } });
       }
@@ -203,9 +204,9 @@ async function handleAuth(request, env, url) {
           returnSecureToken: true
         })
       });
-      if (!idpRes.ok) return fail;
+      if (!idpRes.ok) return failWith('idp');
       const idp = await idpRes.json();
-      if (!idp.localId) return fail;
+      if (!idp.localId) return failWith('idp2');
       const session = await signSession(env, email, idp.localId);
       return new Response(null, {
         status: 302,
