@@ -1,1 +1,344 @@
-{"_說明": "本機測試種子資料。工地清單已換成真實主檔（2026-12-22 使用者提供：水硯、藏禾、藏鉅、藏賦、大眾段；中古屋投資案件逐案新增為獨立維度）；廠商仍為範例值，上線前須換成真實主檔；飯店棟別為真實值；租賃物件僅先放已知的一處，其餘依收租總表補齊。科目為 v1 暫行清單，正式科目表待王佳雲提供羽台科目表後建立對照。", "accounts": [{"entity": "hotel", "id": "acc-h-room", "name": "客房收入", "nature": "損益"}, {"entity": "hotel", "id": "acc-h-advance", "name": "預收訂金", "nature": "資產負債"}, {"entity": "hotel", "id": "acc-h-ota", "name": "應收－OTA", "nature": "資產負債"}, {"entity": "hotel", "id": "acc-h-deposit", "name": "押金保管", "nature": "資產負債"}, {"entity": "hotel", "id": "acc-h-utility", "name": "水電費", "nature": "損益"}, {"entity": "hotel", "id": "acc-h-labor", "name": "人事費", "nature": "損益"}, {"entity": "construction", "id": "acc-c-material", "name": "在建工程－材料", "nature": "資產"}, {"entity": "construction", "id": "acc-c-labor", "name": "在建工程－人工", "nature": "資產"}, {"entity": "construction", "id": "acc-c-expense", "name": "在建工程－費用", "nature": "資產"}, {"entity": "construction", "id": "acc-c-advance", "name": "預收工程款", "nature": "資產負債"}, {"entity": "construction", "id": "acc-c-guarantee", "name": "存出保證金", "nature": "資產負債"}, {"entity": "construction", "id": "acc-c-advancepay", "name": "其他應收款－代墊", "nature": "資產負債"}, {"entity": "rental", "id": "acc-r-rent", "name": "租金收入", "nature": "損益"}, {"entity": "rental", "id": "acc-r-deposit", "name": "押金保管", "nature": "資產負債"}, {"entity": "rental", "id": "acc-r-advance", "name": "預收租金", "nature": "資產負債"}, {"entity": "rental", "id": "acc-r-advancepay", "name": "代墊水電", "nature": "資產負債"}, {"entity": "rental", "id": "acc-r-repair", "name": "修繕費", "nature": "損益"}, {"entity": "rental", "id": "acc-r-utility", "name": "水電費", "nature": "損益"}, {"entity": "construction", "id": "acc-c-vat", "name": "在建工程－進項稅額", "nature": "資產"}, {"entity": "construction", "id": "acc-c-land", "name": "在建土地成本", "nature": "資產"}, {"entity": "utilities", "id": "acc-u-service", "name": "內部服務收入", "nature": "損益"}, {"entity": "utilities", "id": "acc-u-expense", "name": "水電部門營業費用", "nature": "損益"}, {"entity": "utilities", "id": "acc-u-material", "name": "水電材料費", "nature": "損益"}, {"entity": "utilities", "id": "acc-u-labor", "name": "水電師傅薪資", "nature": "損益"}], "bankAccounts": [{"active": true, "bank": "", "entity": null, "id": "acct-demo-main", "last4": "0000", "name": "（範例）公司主力帳戶"}], "counterparties": [{"defaultAccount": "應收－OTA", "defaultEntity": "hotel", "defaultNature": "資產負債", "id": "cp-booking", "name": "Booking.com"}, {"defaultAccount": "應收－OTA", "defaultEntity": "hotel", "defaultNature": "資產負債", "id": "cp-expedia", "name": "Expedia"}, {"defaultAccount": "水電費", "defaultEntity": null, "defaultNature": "損益", "id": "cp-taipower", "name": "台灣電力公司"}, {"defaultAccount": "在建工程－材料", "defaultEntity": "construction", "defaultNature": "損益", "id": "cp-material-demo", "name": "（範例）大展建材行"}], "dimensions": [{"active": true, "entity": "construction", "id": "dim-site-shuiyan", "name": "水硯"}, {"active": true, "entity": "construction", "id": "dim-site-canghe", "name": "藏禾", "alias": "三興段"}, {"active": true, "entity": "construction", "id": "dim-site-cangju", "name": "藏鉅"}, {"active": true, "entity": "construction", "id": "dim-site-cangfu", "name": "藏賦"}, {"active": true, "entity": "construction", "id": "dim-site-dazhong", "name": "大眾段", "alias": "大眾一段", "note": "案名未定，未來規劃養生宅預售"}, {"active": true, "entity": "hotel", "id": "dim-hotel-a", "name": "A棟"}, {"active": true, "entity": "hotel", "id": "dim-hotel-b", "name": "B棟"}, {"active": true, "entity": "hotel", "id": "dim-hotel-c", "name": "C棟"}, {"active": true, "entity": "hotel", "id": "dim-hotel-d", "name": "D棟"}, {"active": true, "entity": "hotel", "id": "dim-hotel-e", "name": "E棟"}, {"active": true, "entity": "hotel", "id": "dim-hotel-all", "name": "全區"}, {"active": true, "entity": "rental", "id": "dim-rental-hh93", "name": "環河路93號"}, {"active": true, "entity": "construction", "id": "dim-site-cangrui", "name": "藏睿華廈"}, {"active": true, "entity": "construction", "id": "dim-site-meizhou2", "name": "梅洲段二", "note": "建案尚未命名"}, {"active": true, "entity": "construction", "id": "dim-site-sanjie", "name": "三結段", "note": "建案尚未命名"}, {"active": true, "entity": "hotel", "id": "dim-hotel-jinzhong-b", "name": "錦眾段（建地）", "note": "地段歸屬飯店部"}, {"active": true, "entity": "hotel", "id": "dim-hotel-jinzhong-a", "name": "錦眾段（農地）", "note": "地段歸屬飯店部"}, {"active": true, "entity": "utilities", "id": "dim-util-group", "name": "集團服務", "note": "服務全集團工程支援，逐案歸屬服務對象"}], "flows": [], "rules": [{"account": "預收訂金", "entity": "hotel", "id": "rule-kw-deposit-hotel", "match": "訂金", "nature": "資產負債", "priority": 90, "type": "keyword"}, {"account": "押金保管", "entity": "rental", "id": "rule-kw-deposit-rent", "match": "押金", "nature": "資產負債", "priority": 90, "type": "keyword"}, {"account": "押金保管", "entity": "hotel", "id": "rule-kw-deposit-hotel2", "match": "押金", "nature": "資產負債", "priority": 90, "type": "keyword"}, {"account": "預收工程款", "entity": "construction", "id": "rule-kw-advance-con", "match": "預付工程款", "nature": "資產負債", "priority": 80, "type": "keyword"}, {"account": "在建工程－材料", "entity": "construction", "id": "rule-kw-material", "match": "材料", "nature": "損益", "priority": 50, "type": "keyword"}, {"account": "在建工程－人工", "entity": "construction", "id": "rule-kw-estimate", "match": "估驗", "nature": "損益", "priority": 40, "type": "keyword"}, {"account": "租金收入", "entity": "rental", "id": "rule-kw-rent", "match": "租金", "nature": "損益", "priority": 50, "type": "keyword"}, {"account": "水電費", "entity": null, "id": "rule-kw-utility", "match": "電費", "nature": "損益", "priority": 30, "type": "keyword"}]}
+{
+ "_說明": "本機測試種子資料。工地清單已換成真實主檔（2026-12-22 使用者提供：水硯、藏禾、藏鉅、藏賦、大眾段；中古屋投資案件逐案新增為獨立維度）；廠商仍為範例值，上線前須換成真實主檔；飯店棟別為真實值；租賃物件僅先放已知的一處，其餘依收租總表補齊。科目為 v1 暫行清單，正式科目表待王佳雲提供羽台科目表後建立對照。",
+ "accounts": [
+  {
+   "entity": "hotel",
+   "id": "acc-h-room",
+   "name": "客房收入",
+   "nature": "損益"
+  },
+  {
+   "entity": "hotel",
+   "id": "acc-h-advance",
+   "name": "預收訂金",
+   "nature": "資產負債"
+  },
+  {
+   "entity": "hotel",
+   "id": "acc-h-ota",
+   "name": "應收－OTA",
+   "nature": "資產負債"
+  },
+  {
+   "entity": "hotel",
+   "id": "acc-h-deposit",
+   "name": "押金保管",
+   "nature": "資產負債"
+  },
+  {
+   "entity": "hotel",
+   "id": "acc-h-utility",
+   "name": "水電費",
+   "nature": "損益"
+  },
+  {
+   "entity": "hotel",
+   "id": "acc-h-labor",
+   "name": "人事費",
+   "nature": "損益"
+  },
+  {
+   "entity": "construction",
+   "id": "acc-c-material",
+   "name": "在建工程－材料",
+   "nature": "資產"
+  },
+  {
+   "entity": "construction",
+   "id": "acc-c-labor",
+   "name": "在建工程－人工",
+   "nature": "資產"
+  },
+  {
+   "entity": "construction",
+   "id": "acc-c-expense",
+   "name": "在建工程－費用",
+   "nature": "資產"
+  },
+  {
+   "entity": "construction",
+   "id": "acc-c-advance",
+   "name": "預收工程款",
+   "nature": "資產負債"
+  },
+  {
+   "entity": "construction",
+   "id": "acc-c-guarantee",
+   "name": "存出保證金",
+   "nature": "資產負債"
+  },
+  {
+   "entity": "construction",
+   "id": "acc-c-advancepay",
+   "name": "其他應收款－代墊",
+   "nature": "資產負債"
+  },
+  {
+   "entity": "rental",
+   "id": "acc-r-rent",
+   "name": "租金收入",
+   "nature": "損益"
+  },
+  {
+   "entity": "rental",
+   "id": "acc-r-deposit",
+   "name": "押金保管",
+   "nature": "資產負債"
+  },
+  {
+   "entity": "rental",
+   "id": "acc-r-advance",
+   "name": "預收租金",
+   "nature": "資產負債"
+  },
+  {
+   "entity": "rental",
+   "id": "acc-r-advancepay",
+   "name": "代墊水電",
+   "nature": "資產負債"
+  },
+  {
+   "entity": "rental",
+   "id": "acc-r-repair",
+   "name": "修繕費",
+   "nature": "損益"
+  },
+  {
+   "entity": "rental",
+   "id": "acc-r-utility",
+   "name": "水電費",
+   "nature": "損益"
+  },
+  {
+   "entity": "construction",
+   "id": "acc-c-vat",
+   "name": "在建工程－進項稅額",
+   "nature": "資產"
+  },
+  {
+   "entity": "construction",
+   "id": "acc-c-land",
+   "name": "在建土地成本",
+   "nature": "資產"
+  },
+  {
+   "entity": "utilities",
+   "id": "acc-u-service",
+   "name": "內部服務收入",
+   "nature": "損益"
+  },
+  {
+   "entity": "utilities",
+   "id": "acc-u-expense",
+   "name": "水電部門營業費用",
+   "nature": "損益"
+  },
+  {
+   "entity": "utilities",
+   "id": "acc-u-material",
+   "name": "水電材料費",
+   "nature": "損益"
+  },
+  {
+   "entity": "utilities",
+   "id": "acc-u-labor",
+   "name": "水電師傅薪資",
+   "nature": "損益"
+  }
+ ],
+ "bankAccounts": [
+  {
+   "active": true,
+   "bank": "",
+   "entity": null,
+   "id": "acct-demo-main",
+   "last4": "0000",
+   "name": "（範例）公司主力帳戶"
+  }
+ ],
+ "counterparties": [
+  {
+   "defaultAccount": "應收－OTA",
+   "defaultEntity": "hotel",
+   "defaultNature": "資產負債",
+   "id": "cp-booking",
+   "name": "Booking.com"
+  },
+  {
+   "defaultAccount": "應收－OTA",
+   "defaultEntity": "hotel",
+   "defaultNature": "資產負債",
+   "id": "cp-expedia",
+   "name": "Expedia"
+  },
+  {
+   "defaultAccount": "水電費",
+   "defaultEntity": null,
+   "defaultNature": "損益",
+   "id": "cp-taipower",
+   "name": "台灣電力公司"
+  },
+  {
+   "defaultAccount": "在建工程－材料",
+   "defaultEntity": "construction",
+   "defaultNature": "損益",
+   "id": "cp-material-demo",
+   "name": "（範例）大展建材行"
+  }
+ ],
+ "dimensions": [
+  {
+   "active": true,
+   "entity": "construction",
+   "id": "dim-site-shuiyan",
+   "name": "水硯"
+  },
+  {
+   "active": true,
+   "entity": "construction",
+   "id": "dim-site-canghe",
+   "name": "藏禾",
+   "alias": "三興段"
+  },
+  {
+   "active": true,
+   "entity": "construction",
+   "id": "dim-site-cangju",
+   "name": "藏鉅"
+  },
+  {
+   "active": true,
+   "entity": "construction",
+   "id": "dim-site-cangfu",
+   "name": "藏賦"
+  },
+  {
+   "active": true,
+   "entity": "construction",
+   "id": "dim-site-dazhong",
+   "name": "大眾段",
+   "alias": "大眾一段",
+   "note": "案名未定，未來規劃養生宅預售"
+  },
+  {
+   "active": true,
+   "entity": "rental",
+   "id": "dim-rental-hh93",
+   "name": "環河路93號"
+  },
+  {
+   "active": true,
+   "entity": "construction",
+   "id": "dim-site-cangrui",
+   "name": "藏睿華廈"
+  },
+  {
+   "active": true,
+   "entity": "construction",
+   "id": "dim-site-meizhou2",
+   "name": "梅洲段二",
+   "note": "建案尚未命名"
+  },
+  {
+   "active": true,
+   "entity": "construction",
+   "id": "dim-site-sanjie",
+   "name": "三結段",
+   "note": "建案尚未命名"
+  },
+  {
+   "active": true,
+   "entity": "utilities",
+   "id": "dim-util-group",
+   "name": "集團服務",
+   "note": "服務全集團工程支援，逐案歸屬服務對象"
+  },
+  {
+   "id": "dim-hotel-cangkuo",
+   "entity": "hotel",
+   "name": "藏闊渡假會館",
+   "active": true
+  },
+  {
+   "id": "dim-hotel-binhai",
+   "entity": "hotel",
+   "name": "藏闊濱海館",
+   "active": true
+  }
+ ],
+ "flows": [],
+ "rules": [
+  {
+   "account": "預收訂金",
+   "entity": "hotel",
+   "id": "rule-kw-deposit-hotel",
+   "match": "訂金",
+   "nature": "資產負債",
+   "priority": 90,
+   "type": "keyword"
+  },
+  {
+   "account": "押金保管",
+   "entity": "rental",
+   "id": "rule-kw-deposit-rent",
+   "match": "押金",
+   "nature": "資產負債",
+   "priority": 90,
+   "type": "keyword"
+  },
+  {
+   "account": "押金保管",
+   "entity": "hotel",
+   "id": "rule-kw-deposit-hotel2",
+   "match": "押金",
+   "nature": "資產負債",
+   "priority": 90,
+   "type": "keyword"
+  },
+  {
+   "account": "預收工程款",
+   "entity": "construction",
+   "id": "rule-kw-advance-con",
+   "match": "預付工程款",
+   "nature": "資產負債",
+   "priority": 80,
+   "type": "keyword"
+  },
+  {
+   "account": "在建工程－材料",
+   "entity": "construction",
+   "id": "rule-kw-material",
+   "match": "材料",
+   "nature": "損益",
+   "priority": 50,
+   "type": "keyword"
+  },
+  {
+   "account": "在建工程－人工",
+   "entity": "construction",
+   "id": "rule-kw-estimate",
+   "match": "估驗",
+   "nature": "損益",
+   "priority": 40,
+   "type": "keyword"
+  },
+  {
+   "account": "租金收入",
+   "entity": "rental",
+   "id": "rule-kw-rent",
+   "match": "租金",
+   "nature": "損益",
+   "priority": 50,
+   "type": "keyword"
+  },
+  {
+   "account": "水電費",
+   "entity": null,
+   "id": "rule-kw-utility",
+   "match": "電費",
+   "nature": "損益",
+   "priority": 30,
+   "type": "keyword"
+  }
+ ]
+}
