@@ -29,6 +29,7 @@ const ALLOWED_EMAILS = [
   // TODO: 三位會計（王佳雲、李雅婷、李念慈）的 Google 信箱，待使用者提供後加入，
   //       並同步 frontend/js/config.js 與 firestore.rules 三處。
 ];
+const GOOGLE_CLIENT_ID = '282558537426-rpbpqdeo57vpoii7iiivd0rasf4100so.apps.googleusercontent.com';
 const COOKIE_NAME = 'hj_session';
 const SESSION_MAX_AGE = 90 * 24 * 60 * 60; // 90 天（秒）
 
@@ -127,6 +128,99 @@ async function mintCustomToken(env, uid) {
   return data + '.' + b64urlEncode(sig);
 }
 
+/* ---------- 伺服器端 Google OAuth 登入 ---------- */
+/* Firebase 官方 handler 的登入結果在部分瀏覽器（iOS Safari、自動化瀏覽器）
+   無法可靠傳回頁面，改由本 Worker 自己跑 OAuth 授權碼流程：
+   /api/auth/google → Google 同意畫面 → /api/auth/callback 換 Token、
+   以 signInWithIdp 建立／連結 Firebase 使用者、發 session cookie 回首頁；
+   前端進站後走既有的 /api/session/restore 換自訂 Token 完成登入。 */
+const OAUTH_STATE_COOKIE = 'hj_oauth_state';
+function readNamedCookie(request, name) {
+  const raw = request.headers.get('Cookie') || '';
+  const parts = raw.split(';');
+  for (const p of parts) {
+    const i = p.indexOf('=');
+    if (i > 0 && p.slice(0, i).trim() === name) return p.slice(i + 1).trim();
+  }
+  return null;
+}
+async function handleAuth(request, env, url) {
+  const origin = 'https://acct.tkuo.tw';
+  if (url.pathname === '/api/auth/google') {
+    const stateBytes = new Uint8Array(16);
+    crypto.getRandomValues(stateBytes);
+    const state = Array.from(stateBytes).map((b) => b.toString(16).padStart(2, '0')).join('');
+    const authUrl = 'https://accounts.google.com/o/oauth2/v2/auth'
+      + '?client_id=' + encodeURIComponent(GOOGLE_CLIENT_ID)
+      + '&redirect_uri=' + encodeURIComponent(origin + '/api/auth/callback')
+      + '&response_type=code'
+      + '&scope=' + encodeURIComponent('openid email profile')
+      + '&state=' + state
+      + '&prompt=select_account';
+    return new Response(null, {
+      status: 302,
+      headers: {
+        'Location': authUrl,
+        'Set-Cookie': OAUTH_STATE_COOKIE + '=' + state + '; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=600'
+      }
+    });
+  }
+  if (url.pathname === '/api/auth/callback') {
+    const fail = new Response(null, { status: 302, headers: { 'Location': '/?err=auth' } });
+    const code = url.searchParams.get('code');
+    const state = url.searchParams.get('state');
+    if (!code || !state || state !== readNamedCookie(request, OAUTH_STATE_COOKIE)) return fail;
+    try {
+      const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          code: code,
+          client_id: GOOGLE_CLIENT_ID,
+          client_secret: env.GOOGLE_OAUTH_CLIENT_SECRET || '',
+          redirect_uri: origin + '/api/auth/callback',
+          grant_type: 'authorization_code'
+        })
+      });
+      if (!tokenRes.ok) return fail;
+      const tokens = await tokenRes.json();
+      if (!tokens.id_token) return fail;
+      const infoRes = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(tokens.id_token));
+      if (!infoRes.ok) return fail;
+      const info = await infoRes.json();
+      const email = String(info.email || '').toLowerCase();
+      if (info.aud !== GOOGLE_CLIENT_ID || info.email_verified !== 'true') return fail;
+      if (ALLOWED_EMAILS.indexOf(email) < 0) {
+        return new Response(null, { status: 302, headers: { 'Location': '/?err=denied' } });
+      }
+      const idpRes = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=' + WEB_API_KEY, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          postBody: 'id_token=' + tokens.id_token + '&providerId=google.com',
+          requestUri: origin,
+          returnIdpCredential: true,
+          returnSecureToken: true
+        })
+      });
+      if (!idpRes.ok) return fail;
+      const idp = await idpRes.json();
+      if (!idp.localId) return fail;
+      const session = await signSession(env, email, idp.localId);
+      return new Response(null, {
+        status: 302,
+        headers: {
+          'Location': '/',
+          'Set-Cookie': cookieHeader(session, SESSION_MAX_AGE)
+        }
+      });
+    } catch (e) {
+      return fail;
+    }
+  }
+  return jsonRes({ error: 'not_found' }, 404);
+}
+
 /* ---------- 路由 ---------- */
 async function handleSession(request, env, url) {
   const path = url.pathname;
@@ -164,6 +258,7 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname.indexOf('/api/session/') === 0) return handleSession(request, env, url);
+    if (url.pathname.indexOf('/api/auth/') === 0) return handleAuth(request, env, url);
     // Firebase 登入處理頁改走本站網域（authDomain=acct.tkuo.tw），避免 iOS Safari
     // 跨網域回跳時登入狀態遺失（房控平台已驗證的修法）。
     if (url.pathname.indexOf('/__/') === 0) {
