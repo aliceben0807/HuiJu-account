@@ -12,8 +12,8 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var ENTITIES = { construction: '建設部', hotel: '飯店部', rental: '租賃部' };
-  var ENTITY_KEYS = ['construction', 'hotel', 'rental'];
+  var ENTITIES = { construction: '建設部', hotel: '飯店部', rental: '租賃部', utilities: '水電部' };
+  var ENTITY_KEYS = ['construction', 'hotel', 'rental', 'utilities'];
   var PAY_METHODS = ['現金', '匯款轉帳', '支票', '刷卡', '平台撥款', '其他'];
   var ACCOUNT_REQUIRED_METHODS = ['匯款轉帳', '支票', '刷卡', '平台撥款'];
   var NATURES = ['損益', '資產負債', '代收代付', '待確認'];
@@ -41,7 +41,7 @@
     var errs = [];
     if (!f) return ['沒有資料'];
     if (!/^\d{4}-\d{2}-\d{2}$/.test(f.date || '')) errs.push('日期必填，格式 yyyy-MM-dd');
-    if (!ENTITIES[f.entity]) errs.push('主體必填（建設部／飯店部／租賃部）');
+    if (!ENTITIES[f.entity]) errs.push('主體必填（建設部／飯店部／租賃部／水電部）');
     if (!f.dimension || !String(f.dimension).trim()) errs.push('維度必填（工地／棟別／物件單位）');
     if (f.direction !== 'in' && f.direction !== 'out') errs.push('進／出必填');
     var amt = Number(f.amount);
