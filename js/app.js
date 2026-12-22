@@ -192,6 +192,25 @@
     formDirection = dir;
     $('f-dir-in').className = dir === 'in' ? 'on-in' : '';
     $('f-dir-out').className = dir === 'out' ? 'on-out' : '';
+    toggleSvcFields();
+  }
+  function isSvcMode() { return $('f-entity').value === 'utilities' && formDirection === 'in'; }
+  function fillSvcDimensions() {
+    var sel = $('f-svc-dimension'); if (!sel) return; sel.innerHTML = '';
+    dimensionsOf($('f-svc-entity').value).forEach(function (d) {
+      var o = document.createElement('option'); o.value = d.name; o.textContent = d.name; sel.appendChild(o);
+    });
+  }
+  function toggleSvcFields() {
+    var box = $('svc-fields'); if (!box) return;
+    var on = isSvcMode();
+    box.classList.toggle('hidden', !on);
+    if (on) {
+      fillSvcDimensions();
+      $('f-paymethod').value = '內部結算';
+      fillAccountSelect('utilities', '內部服務收入');
+      fillNatureSelect('損益');
+    }
   }
   function currentFormFlow() {
     return {
@@ -207,6 +226,7 @@
     };
   }
   function refreshSuggestion() {
+    if (isSvcMode()) { $('f-suggest-text').textContent = '內部結算：科目固定「內部服務收入」，送出後自動產生對方部門的「水電服務費」草稿。'; return; }
     var f = currentFormFlow();
     var s = C.suggest(f, { counterparties: store.list('counterparties'), rules: store.list('rules') });
     $('f-suggest-text').textContent = (s.account ? '建議科目：' + s.account + '（' + s.nature + '）' : '尚無建議科目') + ' — ' + s.reason;
@@ -216,7 +236,7 @@
   function resetForm() {
     $('f-date').value = todayStr();
     $('f-amount').value = ''; $('f-counterparty').value = ''; $('f-summary').value = '';
-    $('f-photo').value = ''; formPhotoDataUrl = '';
+    $('f-photo').value = ''; formPhotoDataUrl = ''; var sh = $('f-svc-hours'); if (sh) sh.value = '';
     $('f-photo-preview').classList.add('hidden'); $('f-photo-preview').src = '';
     $('f-err').textContent = '';
     setDirection('in');
@@ -243,6 +263,39 @@
   }
   function saveFlow() {
     var f = currentFormFlow();
+    if (isSvcMode()) {
+      var svcEntity = $('f-svc-entity').value;
+      var svcDim = $('f-svc-dimension').value;
+      var base = { date: f.date, entity: f.entity, dimension: f.dimension, direction: f.direction, amount: f.amount, counterparty: C.ENTITIES[svcEntity], payMethod: '內部結算', accountId: '', summary: f.summary };
+      var errsS = C.validateFlow(base);
+      if (!svcDim) errsS.push('服務維度必填');
+      if (errsS.length) { $('f-err').textContent = errsS.join('\n'); return; }
+      $('f-err').textContent = '';
+      var drafts = C.buildInternalPair({ date: f.date, amount: f.amount, summary: f.summary, hours: String($('f-svc-hours').value || '').trim(), serviceEntity: svcEntity, serviceDimension: svcDim });
+      var idsS = store.list('flows').map(function (x) { return x.id; });
+      drafts.forEach(function (d) {
+        var fl = {
+          id: C.genFlowId(d.date, idsS),
+          date: d.date, entity: d.entity, dimension: d.dimension,
+          direction: d.direction, amount: d.amount,
+          counterparty: d.counterparty, payMethod: d.payMethod, accountId: '',
+          summary: d.summary,
+          voucherDataUrl: '', voucherName: '', flags: [],
+          suggestedAccount: d.account, suggestedNature: d.nature, suggestionReason: '內部結算自動產生（水電部服務紀錄）',
+          account: d.account, nature: d.nature,
+          source: d.source, status: '待確認', voucherRef: '',
+          createdAt: nowIso(), createdBy: currentUser.email,
+          updatedAt: nowIso(), updatedBy: currentUser.email,
+          confirmedBy: '', confirmedAt: ''
+        };
+        idsS.push(fl.id);
+        store.put('flows', fl);
+      });
+      toast('已新增內部結算 2 筆（水電部收入＋' + C.ENTITIES[svcEntity] + '費用），送待確認');
+      resetForm();
+      updatePendingBadge();
+      return;
+    }
     var errs = C.validateFlow(f);
     if (errs.length) { $('f-err').textContent = errs.join('\n'); return; }
     $('f-err').textContent = '';
@@ -457,7 +510,8 @@
     document.querySelectorAll('nav.tabs button').forEach(function (b) {
       b.addEventListener('click', function () { switchTab(b.getAttribute('data-tab')); });
     });
-    $('f-entity').addEventListener('change', function () { fillDimensionSelect(); refreshSuggestion(); });
+    $('f-entity').addEventListener('change', function () { fillDimensionSelect(); refreshSuggestion(); toggleSvcFields(); });
+    $('f-svc-entity').addEventListener('change', fillSvcDimensions);
     ['f-counterparty', 'f-summary'].forEach(function (id) {
       $(id).addEventListener('input', refreshSuggestion);
     });

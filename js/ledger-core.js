@@ -14,7 +14,7 @@
 
   var ENTITIES = { construction: '建設部', hotel: '飯店部', rental: '租賃部', utilities: '水電部' };
   var ENTITY_KEYS = ['construction', 'hotel', 'rental', 'utilities'];
-  var PAY_METHODS = ['現金', '匯款轉帳', '支票', '刷卡', '平台撥款', '其他'];
+  var PAY_METHODS = ['現金', '匯款轉帳', '支票', '刷卡', '平台撥款', '其他', '內部結算'];
   var ACCOUNT_REQUIRED_METHODS = ['匯款轉帳', '支票', '刷卡', '平台撥款'];
   var NATURES = ['損益', '資產負債', '代收代付', '待確認'];
   var SOURCES = ['拍照上傳', '銀行匯入', '系統餵入', '人工補登'];
@@ -118,11 +118,31 @@
     return out;
   }
 
+  /* ---------- 內部結算：水電部服務紀錄 → 雙邊草稿（只做帳、無現金往來） ---------- */
+  function buildInternalPair(input) {
+    var svcName = ENTITIES[input.serviceEntity] || input.serviceEntity;
+    var note = '內部結算' + (input.hours ? '・工時 ' + input.hours + ' 小時' : '');
+    var summary = (input.summary || '') + '（' + note + '）';
+    var a = {
+      date: input.date, entity: 'utilities', dimension: '集團服務',
+      direction: 'in', amount: input.amount,
+      counterparty: svcName, payMethod: '內部結算', accountId: '',
+      summary: summary, account: '內部服務收入', nature: '損益', source: '系統餵入'
+    };
+    var b = {
+      date: input.date, entity: input.serviceEntity, dimension: input.serviceDimension,
+      direction: 'out', amount: input.amount,
+      counterparty: '水電部', payMethod: '內部結算', accountId: '',
+      summary: summary, account: '水電服務費（內部）', nature: '損益', source: '系統餵入'
+    };
+    return [a, b];
+  }
+
   return {
     ENTITIES: ENTITIES, ENTITY_KEYS: ENTITY_KEYS,
     PAY_METHODS: PAY_METHODS, ACCOUNT_REQUIRED_METHODS: ACCOUNT_REQUIRED_METHODS,
     NATURES: NATURES, SOURCES: SOURCES, STATUSES: STATUSES,
-    genFlowId: genFlowId, validateFlow: validateFlow,
+    genFlowId: genFlowId, validateFlow: validateFlow, buildInternalPair: buildInternalPair,
     suggest: suggest, summarize: summarize
   };
 });
