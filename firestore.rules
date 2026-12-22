@@ -1,0 +1,54 @@
+// 惠鉅每日收支入口 — Firestore Security Rules
+// 存取控制的唯一把關點：僅「已驗證信箱」且信箱在白名單內的登入者可以讀寫
+// 本系統的 collections；其餘路徑、未登入者一律拒絕。
+// 部署方式：Firebase Console → Firestore Database → 規則，整份貼上後發布。
+// 新增／移除授權帳號時，三處白名單必須同步：
+//   本檔、frontend/_worker.js、frontend/js/config.js
+// TODO: 三位會計（王佳雲、李雅婷、李念慈）的 Google 信箱待使用者提供後加入。
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAllowedUser() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in [
+          'aliceben@huijucon.com',
+          'acnt08@huijucon.com',
+          'ac01@huijucon.com',
+          'acnt05@huijucon.com'
+        ];
+    }
+
+    // 流水紀錄
+    match /flows/{flowId} {
+      allow read, write: if isAllowedUser();
+    }
+    // 維度主檔（工地／棟別／物件單位）
+    match /dimensions/{docId} {
+      allow read, write: if isAllowedUser();
+    }
+    // 對象主檔
+    match /counterparties/{docId} {
+      allow read, write: if isAllowedUser();
+    }
+    // 分類規則庫
+    match /rules/{docId} {
+      allow read, write: if isAllowedUser();
+    }
+    // 科目主檔
+    match /accounts/{docId} {
+      allow read, write: if isAllowedUser();
+    }
+    // 銀行帳戶主檔
+    match /bankAccounts/{docId} {
+      allow read, write: if isAllowedUser();
+    }
+
+    // 其他所有路徑一律拒絕
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
