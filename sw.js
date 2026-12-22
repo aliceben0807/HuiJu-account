@@ -1,5 +1,5 @@
 // 惠鉅每日收支入口 — Service Worker（僅快取 App 外殼，資料不快取）
-const CACHE = 'hj-acct-v1';
+const CACHE = 'hj-acct-v2';
 const SHELL = ['/', '/index.html', '/js/config.js', '/js/ledger-core.js', '/js/store.js', '/js/app.js', '/seed.json', '/manifest.webmanifest'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
