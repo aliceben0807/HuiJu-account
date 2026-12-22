@@ -455,33 +455,53 @@
       history.replaceState(null, '', location.pathname);
     }
     $('l-date').value = todayStr();
-    initStore().then(function () {
-      if (CFG.MODE === 'mock') {
+    if (CFG.MODE === 'mock') {
+      initStore().then(function () {
         var sess = mockSessionGet();
         if (sess && CFG.ALLOWED_EMAILS.indexOf(sess.email) >= 0) enterApp({ email: sess.email });
         else showLogin();
-      } else {
-        firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(function () {});
-        firebase.auth().getRedirectResult().catch(function (e) {
-          $('login-err-fb').textContent = '登入失敗：' + (e && e.message ? e.message : e);
-        });
-        firebase.auth().onAuthStateChanged(function (user) {
-          if (user) {
-            if (CFG.ALLOWED_EMAILS.indexOf(user.email) < 0) {
-              $('login-err-fb').textContent = '此帳號不在白名單內。';
-              firebase.auth().signOut();
-              showLogin();
-              return;
-            }
-            firebaseLoginFlow(user).then(function () { enterApp({ email: user.email }); });
-          } else {
-            firebaseRestore().then(function (u) { if (!u) showLogin(); });
-          }
-        });
+      }).catch(function (e) { console.error(e); showLogin(); });
+      return;
+    }
+    /* 正式模式：先註冊登入狀態監聽，登入成功後才載入 Firestore 資料。
+       （舊版先載資料再註冊監聽：未登入時資料讀取被 Rules 拒絕，監聽永遠沒註冊，
+       登入永遠無法完成——2026-12-22 查出的根本原因。） */
+    firebase.initializeApp(CFG.FIREBASE_CONFIG);
+    store = new S.FirestoreStore(firebase);
+    var storeReady = null;
+    function ensureStore() {
+      if (!storeReady) {
+        storeReady = store.init().then(function () { return seedIfEmpty(); });
       }
-    }).catch(function (e) {
-      console.error(e);
-      showLogin();
+      return storeReady;
+    }
+    function seedIfEmpty() {
+      if (store.list('dimensions').length > 0) return Promise.resolve();
+      return fetch('seed.json').then(function (r) { return r.json(); }).then(function (seed) {
+        Object.keys(seed).forEach(function (coll) {
+          (seed[coll] || []).forEach(function (item) { store.put(coll, item); });
+        });
+      }).catch(function (e) { console.error('種子匯入失敗', e); });
+    }
+    firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(function () {});
+    firebase.auth().onAuthStateChanged(function (user) {
+      if (user) {
+        if (CFG.ALLOWED_EMAILS.indexOf(user.email) < 0) {
+          $('login-err-fb').textContent = '此帳號不在白名單內。';
+          firebase.auth().signOut();
+          showLogin();
+          return;
+        }
+        firebaseLoginFlow(user).then(function () { return ensureStore(); }).then(function () {
+          enterApp({ email: user.email });
+        }).catch(function (e) {
+          console.error(e);
+          $('login-err-fb').textContent = '登入失敗：' + (e && e.message ? e.message : e);
+          showLogin();
+        });
+      } else {
+        firebaseRestore().then(function (u) { if (!u) showLogin(); });
+      }
     });
   });
 })();
