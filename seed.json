@@ -158,6 +158,27 @@
    "name": "電費收入",
    "nature": "損益",
    "active": true
+  },
+  {
+   "id": "acc-c-isvc",
+   "entity": "construction",
+   "name": "水電服務費（內部）",
+   "nature": "損益",
+   "active": true
+  },
+  {
+   "id": "acc-h-isvc",
+   "entity": "hotel",
+   "name": "水電服務費（內部）",
+   "nature": "損益",
+   "active": true
+  },
+  {
+   "id": "acc-r-isvc",
+   "entity": "rental",
+   "name": "水電服務費（內部）",
+   "nature": "損益",
+   "active": true
   }
  ],
  "bankAccounts": [

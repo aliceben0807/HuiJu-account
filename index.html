@@ -188,6 +188,19 @@
           <div class="fld" style="margin:0"><label for="f-nature">性質（可修改）</label><select id="f-nature"></select></div>
         </div>
       </div>
+      <div id="svc-fields" class="hidden">
+        <div class="row2">
+          <div class="fld"><label for="f-svc-entity">服務部門（成本歸屬）</label>
+            <select id="f-svc-entity">
+              <option value="construction">建設部</option>
+              <option value="hotel">飯店部</option>
+              <option value="rental">租賃部</option>
+            </select></div>
+          <div class="fld"><label for="f-svc-dimension">服務維度（工地／棟別／物件）</label><select id="f-svc-dimension"></select></div>
+        </div>
+        <div class="fld"><label for="f-svc-hours">工時（小時，選填）</label><input id="f-svc-hours" type="number" min="0" step="0.5" placeholder="例：3.5"></div>
+        <p class="hint">內部結算模式（主體「水電部」＋進帳時出現）：金額請填工時×單價的結算金額。送出後會自動同時產生一筆對方部門的「水電服務費」支出草稿，金額相同、無現金往來，兩筆一起送待確認。對象欄可留空。</p>
+      </div>
       <p class="err" id="f-err"></p>
       <button class="btn btn-primary" id="btn-save-flow" style="width:100%">新增流水（送待確認）</button>
     </section>
