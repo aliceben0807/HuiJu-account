@@ -88,7 +88,10 @@
   function googleLogin() {
     var provider = new firebase.auth.GoogleAuthProvider();
     firebase.auth().signInWithPopup(provider).catch(function (e) {
-      $('login-err-fb').textContent = '登入失敗：' + (e && e.message ? e.message : e);
+      // 彈窗被擋或環境不支援 popup（如 iOS Safari）→ 改用整頁轉址登入（房控平台已驗證模式）
+      firebase.auth().signInWithRedirect(provider).catch(function (e2) {
+        $('login-err-fb').textContent = '登入失敗：' + (e2 && e2.message ? e2.message : (e && e.message ? e.message : e2));
+      });
     });
   }
 
@@ -454,6 +457,10 @@
         if (sess && CFG.ALLOWED_EMAILS.indexOf(sess.email) >= 0) enterApp({ email: sess.email });
         else showLogin();
       } else {
+        firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(function () {});
+        firebase.auth().getRedirectResult().catch(function (e) {
+          $('login-err-fb').textContent = '登入失敗：' + (e && e.message ? e.message : e);
+        });
         firebase.auth().onAuthStateChanged(function (user) {
           if (user) {
             if (CFG.ALLOWED_EMAILS.indexOf(user.email) < 0) {
