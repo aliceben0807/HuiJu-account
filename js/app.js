@@ -447,11 +447,11 @@
   /* ================= 啟動 ================= */
   document.addEventListener('DOMContentLoaded', function () {
     bind();
-    if (/[?&]err=auth/.test(location.search)) {
-      $('login-err-fb').textContent = '登入失敗，請再試一次。';
-      history.replaceState(null, '', location.pathname);
-    } else if (/[?&]err=denied/.test(location.search)) {
-      $('login-err-fb').textContent = '此帳號不在白名單內，無法登入。';
+    var errMatch = /[?&]err=([a-z0-9]+)/.exec(location.search);
+    if (errMatch) {
+      $('login-err-fb').textContent = errMatch[1] === 'denied'
+        ? '此帳號不在白名單內，無法登入。'
+        : '登入失敗（代碼：' + errMatch[1] + '），請再試一次。';
       history.replaceState(null, '', location.pathname);
     }
     $('l-date').value = todayStr();
