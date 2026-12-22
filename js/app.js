@@ -428,11 +428,32 @@
 
   function renderAll() { updatePendingBadge(); }
 
+  /* 重新整理：向伺服器重讀全部資料並重繪（主檔被改過、或想看最新狀態時用，不需登出） */
+  function refreshData() {
+    var dimBefore = $('f-dimension').value;
+    var done = function () {
+      fillDimensionSelect();
+      if (dimBefore && Array.from($('f-dimension').options).some(function (o) { return o.value === dimBefore; })) {
+        $('f-dimension').value = dimBefore;
+      }
+      fillCounterpartyList();
+      renderPending(); renderList(); renderMaster();
+      updatePendingBadge();
+      toast('已重新整理，資料為最新');
+    };
+    if (CFG.MODE === 'mock') { done(); return; }
+    store.init().then(done).catch(function (e) {
+      console.error(e);
+      toast('重新整理失敗，請再試一次');
+    });
+  }
+
   /* ================= 事件綁定 ================= */
   function bind() {
     $('btn-mock-login').addEventListener('click', mockLogin);
     $('btn-google-login').addEventListener('click', googleLogin);
     $('btn-logout').addEventListener('click', logout);
+    $('btn-refresh').addEventListener('click', refreshData);
     document.querySelectorAll('nav.tabs button').forEach(function (b) {
       b.addEventListener('click', function () { switchTab(b.getAttribute('data-tab')); });
     });
