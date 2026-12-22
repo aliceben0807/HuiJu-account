@@ -457,6 +457,7 @@
 
   /* ================= 啟動 ================= */
   document.addEventListener('DOMContentLoaded', function () {
+    window.__appBooted = 'yes';
     bind();
     var errMatch = /[?&]err=([a-z0-9]+)/.exec(location.search);
     if (errMatch) {
@@ -497,7 +498,7 @@
     function seedIfEmpty() {
       if (store.list('dimensions').length > 0) return Promise.resolve();
       return fetch('seed.json').then(function (r) { return r.json(); }).then(function (seed) {
-        Object.keys(seed).forEach(function (coll) {
+        ['flows', 'dimensions', 'counterparties', 'rules', 'accounts', 'bankAccounts'].forEach(function (coll) {
           (seed[coll] || []).forEach(function (item) { store.put(coll, item); });
         });
       }).catch(function (e) { console.error('種子匯入失敗', e); });
