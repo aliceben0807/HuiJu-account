@@ -86,22 +86,10 @@
     }).catch(function () { return null; });
   }
   function googleLogin() {
-    var provider = new firebase.auth.GoogleAuthProvider();
+    // 改走伺服器端 OAuth（_worker.js /api/auth/google）：Firebase 官方 handler 的
+    // 登入結果在 iOS Safari 等瀏覽器無法可靠傳回頁面，伺服器流程已實測可通。
     $('login-err-fb').textContent = '正在前往 Google 登入…';
-    // iOS Safari 的 popup 登入 Promise 常永遠不回來（不成功也不報錯），手機一律直接用整頁轉址登入
-    var isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
-    if (isMobile) {
-      firebase.auth().signInWithRedirect(provider).catch(function (e) {
-        $('login-err-fb').textContent = '登入失敗：' + (e && e.message ? e.message : e);
-      });
-      return;
-    }
-    firebase.auth().signInWithPopup(provider).catch(function (e) {
-      // 彈窗被擋或環境不支援 popup → 改用整頁轉址登入（房控平台已驗證模式）
-      firebase.auth().signInWithRedirect(provider).catch(function (e2) {
-        $('login-err-fb').textContent = '登入失敗：' + (e2 && e2.message ? e2.message : (e && e.message ? e.message : e2));
-      });
-    });
+    location.href = '/api/auth/google';
   }
 
   /* ================= 進／出主畫面 ================= */
@@ -459,6 +447,13 @@
   /* ================= 啟動 ================= */
   document.addEventListener('DOMContentLoaded', function () {
     bind();
+    if (/[?&]err=auth/.test(location.search)) {
+      $('login-err-fb').textContent = '登入失敗，請再試一次。';
+      history.replaceState(null, '', location.pathname);
+    } else if (/[?&]err=denied/.test(location.search)) {
+      $('login-err-fb').textContent = '此帳號不在白名單內，無法登入。';
+      history.replaceState(null, '', location.pathname);
+    }
     $('l-date').value = todayStr();
     initStore().then(function () {
       if (CFG.MODE === 'mock') {
