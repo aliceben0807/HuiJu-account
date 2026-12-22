@@ -302,6 +302,30 @@
    "entity": "rental",
    "name": "城隍街4樓",
    "active": true
+  },
+  {
+   "id": "dim-rental-zhongshan746",
+   "entity": "rental",
+   "name": "中山路一段746號",
+   "active": true
+  },
+  {
+   "id": "dim-rental-beipu",
+   "entity": "rental",
+   "name": "花蓮北埔路220號",
+   "active": true
+  },
+  {
+   "id": "dim-rental-fuguo",
+   "entity": "rental",
+   "name": "花蓮市福國路",
+   "active": true
+  },
+  {
+   "id": "dim-rental-ziqiang",
+   "entity": "rental",
+   "name": "自強新路",
+   "active": true
   }
  ],
  "flows": [],
