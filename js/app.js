@@ -87,8 +87,17 @@
   }
   function googleLogin() {
     var provider = new firebase.auth.GoogleAuthProvider();
+    $('login-err-fb').textContent = '正在前往 Google 登入…';
+    // iOS Safari 的 popup 登入 Promise 常永遠不回來（不成功也不報錯），手機一律直接用整頁轉址登入
+    var isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
+    if (isMobile) {
+      firebase.auth().signInWithRedirect(provider).catch(function (e) {
+        $('login-err-fb').textContent = '登入失敗：' + (e && e.message ? e.message : e);
+      });
+      return;
+    }
     firebase.auth().signInWithPopup(provider).catch(function (e) {
-      // 彈窗被擋或環境不支援 popup（如 iOS Safari）→ 改用整頁轉址登入（房控平台已驗證模式）
+      // 彈窗被擋或環境不支援 popup → 改用整頁轉址登入（房控平台已驗證模式）
       firebase.auth().signInWithRedirect(provider).catch(function (e2) {
         $('login-err-fb').textContent = '登入失敗：' + (e2 && e2.message ? e2.message : (e && e.message ? e.message : e2));
       });
