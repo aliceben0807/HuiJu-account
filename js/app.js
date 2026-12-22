@@ -1,0 +1,476 @@
+/* ============================================================================
+   惠鉅機構每日收支入口 — 前端主程式
+   - 登入：mock 模式＝白名單信箱模擬登入；firebase 模式＝Google 登入＋
+     _worker.js 伺服器端 session（90 天），流程與藏闊房控平台一致。
+   - 資料：HJStore（mock＝localStorage／正式＝Firestore），介面相同。
+   - 核心邏輯（驗證／AI 建議／合計）在 ledger-core.js，與 Node 自我測試共用。
+   ============================================================================ */
+(function () {
+  'use strict';
+  var C = window.HJCore, S = window.HJStore, CFG = window.HJ_CONFIG;
+  var store = null;
+  var currentUser = null;   // { email }
+  var formDirection = 'in';
+  var formPhotoDataUrl = '';
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (ch) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+    });
+  }
+  function fmt(n) { return 'NT$' + Number(n || 0).toLocaleString('zh-Hant-TW'); }
+  function todayStr() {
+    var t = new Date();
+    var m = ('0' + (t.getMonth() + 1)).slice(-2), d = ('0' + t.getDate()).slice(-2);
+    return t.getFullYear() + '-' + m + '-' + d;
+  }
+  function nowIso() { return new Date().toISOString(); }
+  var toastTimer = null;
+  function toast(msg) {
+    var el = $('toast'); el.textContent = msg; el.className = 'show';
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.className = ''; }, 2200);
+  }
+
+  /* ================= 資料初始化 ================= */
+  function initStore() {
+    if (CFG.MODE === 'firebase') {
+      firebase.initializeApp(CFG.FIREBASE_CONFIG);
+      store = new S.FirestoreStore(firebase);
+      return store.init();
+    }
+    var adapter = new S.LocalStorageAdapter(CFG.MOCK_DB_KEY);
+    store = new S.MockStore(adapter);
+    if (adapter.load()) { store.init({}); return Promise.resolve(); }
+    return fetch('seed.json').then(function (r) { return r.json(); }).then(function (seed) {
+      store.init(seed);
+    });
+  }
+
+  /* ================= 登入（mock） ================= */
+  function mockSessionGet() {
+    try { return JSON.parse(localStorage.getItem(CFG.MOCK_SESSION_KEY) || 'null'); } catch (e) { return null; }
+  }
+  function mockSessionSet(email) {
+    if (email) localStorage.setItem(CFG.MOCK_SESSION_KEY, JSON.stringify({ email: email, at: Date.now() }));
+    else localStorage.removeItem(CFG.MOCK_SESSION_KEY);
+  }
+  function mockLogin() {
+    var email = String($('login-email').value || '').trim().toLowerCase();
+    $('login-err').textContent = '';
+    if (CFG.ALLOWED_EMAILS.indexOf(email) < 0) {
+      $('login-err').textContent = '此帳號不在白名單內，無法登入。';
+      return;
+    }
+    mockSessionSet(email);
+    enterApp({ email: email });
+  }
+
+  /* ================= 登入（firebase，仿房控平台） ================= */
+  function postSession(path, body) {
+    return fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined
+    }).then(function (r) { return r.json().catch(function () { return null; }); });
+  }
+  function firebaseLoginFlow(user) {
+    return user.getIdToken().then(function (t) {
+      return postSession('/api/session/login', { idToken: t });
+    });
+  }
+  function firebaseRestore() {
+    return postSession('/api/session/restore').then(function (res) {
+      if (res && res.customToken) return firebase.auth().signInWithCustomToken(res.customToken);
+      return null;
+    }).catch(function () { return null; });
+  }
+  function googleLogin() {
+    var provider = new firebase.auth.GoogleAuthProvider();
+    firebase.auth().signInWithPopup(provider).catch(function (e) {
+      $('login-err-fb').textContent = '登入失敗：' + (e && e.message ? e.message : e);
+    });
+  }
+
+  /* ================= 進／出主畫面 ================= */
+  function showLogin() {
+    $('view-login').classList.remove('hidden');
+    $('view-app').classList.add('hidden');
+    var isMock = CFG.MODE === 'mock';
+    $('login-mock').classList.toggle('hidden', !isMock);
+    $('login-firebase').classList.toggle('hidden', isMock);
+    $('login-mode-note').textContent = isMock
+      ? '本機測試模式（mock）'
+      : '正式模式：Google 登入白名單＋伺服器端 session（90 天）';
+    if (isMock && CFG.ALLOWED_EMAILS.length) $('login-email').value = CFG.ALLOWED_EMAILS[0];
+  }
+  function enterApp(user) {
+    currentUser = user;
+    $('hdr-user').textContent = user.email;
+    $('view-login').classList.add('hidden');
+    $('view-app').classList.remove('hidden');
+    resetForm();
+    renderAll();
+  }
+  function logout() {
+    if (CFG.MODE === 'mock') { mockSessionSet(null); location.reload(); return; }
+    postSession('/api/session/logout').catch(function () {}).then(function () {
+      return firebase.auth().signOut();
+    }).then(function () { location.reload(); });
+  }
+
+  /* ================= 分頁籤 ================= */
+  function switchTab(name) {
+    document.querySelectorAll('nav.tabs button').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-tab') === name);
+    });
+    ['new', 'pending', 'list', 'master'].forEach(function (t) {
+      $('tab-' + t).classList.toggle('hidden', t !== name);
+    });
+    if (name === 'pending') renderPending();
+    if (name === 'list') renderList();
+    if (name === 'master') renderMaster();
+  }
+
+  /* ================= 新增流水表單 ================= */
+  function dimensionsOf(entity) {
+    return store.list('dimensions').filter(function (d) { return d.entity === entity && d.active !== false; });
+  }
+  function fillDimensionSelect() {
+    var entity = $('f-entity').value;
+    var sel = $('f-dimension');
+    sel.innerHTML = '';
+    dimensionsOf(entity).forEach(function (d) {
+      var o = document.createElement('option'); o.value = d.name; o.textContent = d.name; sel.appendChild(o);
+    });
+  }
+  function fillCounterpartyList() {
+    var dl = $('cp-list'); dl.innerHTML = '';
+    store.list('counterparties').forEach(function (cp) {
+      var o = document.createElement('option'); o.value = cp.name; dl.appendChild(o);
+    });
+  }
+  function fillPayMethods() {
+    var sel = $('f-paymethod'); sel.innerHTML = '';
+    C.PAY_METHODS.forEach(function (m) {
+      var o = document.createElement('option'); o.value = m; o.textContent = m; sel.appendChild(o);
+    });
+    sel.value = '匯款轉帳';
+  }
+  function fillBankAccounts() {
+    var sel = $('f-account-bank'); sel.innerHTML = '<option value="">（現金免填）</option>';
+    store.list('bankAccounts').filter(function (a) { return a.active !== false; }).forEach(function (a) {
+      var o = document.createElement('option'); o.value = a.id; o.textContent = a.name; sel.appendChild(o);
+    });
+  }
+  function fillAccountSelect(entity, selected) {
+    var sel = $('f-account'); sel.innerHTML = '<option value="">（待人工指定）</option>';
+    store.list('accounts').filter(function (a) { return a.entity === entity; }).forEach(function (a) {
+      var o = document.createElement('option'); o.value = a.name; o.textContent = a.name; sel.appendChild(o);
+    });
+    if (selected) sel.value = selected;
+  }
+  function fillNatureSelect(selected) {
+    var sel = $('f-nature'); sel.innerHTML = '';
+    C.NATURES.forEach(function (n) {
+      var o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o);
+    });
+    if (selected) sel.value = selected;
+  }
+  function setDirection(dir) {
+    formDirection = dir;
+    $('f-dir-in').className = dir === 'in' ? 'on-in' : '';
+    $('f-dir-out').className = dir === 'out' ? 'on-out' : '';
+  }
+  function currentFormFlow() {
+    return {
+      date: $('f-date').value,
+      entity: $('f-entity').value,
+      dimension: $('f-dimension').value,
+      direction: formDirection,
+      amount: Number($('f-amount').value),
+      counterparty: String($('f-counterparty').value || '').trim(),
+      payMethod: $('f-paymethod').value,
+      accountId: $('f-account-bank').value || '',
+      summary: String($('f-summary').value || '').trim()
+    };
+  }
+  function refreshSuggestion() {
+    var f = currentFormFlow();
+    var s = C.suggest(f, { counterparties: store.list('counterparties'), rules: store.list('rules') });
+    $('f-suggest-text').textContent = (s.account ? '建議科目：' + s.account + '（' + s.nature + '）' : '尚無建議科目') + ' — ' + s.reason;
+    fillAccountSelect(f.entity, s.account);
+    fillNatureSelect(s.nature);
+  }
+  function resetForm() {
+    $('f-date').value = todayStr();
+    $('f-amount').value = ''; $('f-counterparty').value = ''; $('f-summary').value = '';
+    $('f-photo').value = ''; formPhotoDataUrl = '';
+    $('f-photo-preview').classList.add('hidden'); $('f-photo-preview').src = '';
+    $('f-err').textContent = '';
+    setDirection('in');
+    fillDimensionSelect(); fillCounterpartyList(); fillPayMethods(); fillBankAccounts();
+    refreshSuggestion();
+  }
+  function handlePhoto(file) {
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var max = 1024, w = img.width, h = img.height;
+        if (w > max || h > max) { var r = max / Math.max(w, h); w = Math.round(w * r); h = Math.round(h * r); }
+        var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+        cv.getContext('2d').drawImage(img, 0, 0, w, h);
+        formPhotoDataUrl = cv.toDataURL('image/jpeg', 0.8);
+        var pv = $('f-photo-preview'); pv.src = formPhotoDataUrl; pv.classList.remove('hidden');
+        $('f-photo-hint').textContent = '已附上憑證照片（本機測試存於瀏覽器；正式版上傳雲端儲存）。';
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+  function saveFlow() {
+    var f = currentFormFlow();
+    var errs = C.validateFlow(f);
+    if (errs.length) { $('f-err').textContent = errs.join('\n'); return; }
+    $('f-err').textContent = '';
+    var s = C.suggest(f, { counterparties: store.list('counterparties'), rules: store.list('rules') });
+    var ids = store.list('flows').map(function (x) { return x.id; });
+    var flow = {
+      id: C.genFlowId(f.date, ids),
+      date: f.date, entity: f.entity, dimension: f.dimension,
+      direction: f.direction, amount: f.amount,
+      counterparty: f.counterparty, payMethod: f.payMethod, accountId: f.accountId,
+      summary: f.summary,
+      voucherDataUrl: formPhotoDataUrl || '',
+      voucherName: formPhotoDataUrl ? 'voucher.jpg' : '',
+      flags: formPhotoDataUrl ? [] : ['缺憑證'],
+      suggestedAccount: s.account, suggestedNature: s.nature, suggestionReason: s.reason,
+      account: $('f-account').value || s.account,
+      nature: $('f-nature').value || s.nature,
+      source: '拍照上傳',
+      status: '待確認',
+      voucherRef: '',
+      createdAt: nowIso(), createdBy: currentUser.email,
+      updatedAt: nowIso(), updatedBy: currentUser.email,
+      confirmedBy: '', confirmedAt: ''
+    };
+    store.put('flows', flow);
+    toast('已新增流水 ' + flow.id + '，送待確認');
+    resetForm();
+    updatePendingBadge();
+  }
+
+  /* ================= 待確認 ================= */
+  function statusTag(st) {
+    var cls = st === '已確認' ? 'st-confirmed' : st === '已退回' ? 'st-returned' : 'st-pending';
+    return '<span class="tag ' + cls + '">' + esc(st) + '</span>';
+  }
+  function flowCard(f, actionsHtml) {
+    var dirTxt = f.direction === 'in' ? '進帳' : '出帳';
+    var amtCls = f.direction === 'in' ? 'amt-in' : 'amt-out';
+    var html = '<div class="flow">'
+      + '<div class="f-top"><span class="f-amt ' + amtCls + '">' + (f.direction === 'in' ? '＋' : '－') + fmt(f.amount) + '</span>'
+      + '<span class="tag">' + esc(C.ENTITIES[f.entity]) + '・' + esc(f.dimension) + '</span>'
+      + statusTag(f.status)
+      + (f.flags && f.flags.length ? '<span class="tag st-returned">' + esc(f.flags.join('、')) + '</span>' : '')
+      + '</div>'
+      + '<div class="f-meta">' + esc(f.date) + '｜' + dirTxt + '｜對象：' + esc(f.counterparty)
+      + '｜' + esc(f.payMethod) + '<br>摘要：' + esc(f.summary)
+      + '<br>科目：<b>' + esc(f.account || '（未指定）') + '</b>（' + esc(f.nature) + '）'
+      + '<br><span class="hint">AI 建議：' + esc(f.suggestedAccount || '無') + ' — ' + esc(f.suggestionReason || '') + '</span>'
+      + '<br><span class="hint">' + esc(f.id) + '｜登錄：' + esc(f.createdBy) + '</span></div>'
+      + (f.voucherDataUrl ? '<img class="thumb" src="' + f.voucherDataUrl + '" alt="憑證">' : '')
+      + (actionsHtml || '')
+      + '</div>';
+    return html;
+  }
+  function updatePendingBadge() {
+    var n = store.list('flows').filter(function (f) { return f.status === '待確認'; }).length;
+    var b = $('pending-badge');
+    b.textContent = n; b.classList.toggle('hidden', n === 0);
+  }
+  function renderPending() {
+    var flows = store.list('flows');
+    var pending = flows.filter(function (f) { return f.status === '待確認'; })
+      .sort(function (a, b) { return a.createdAt < b.createdAt ? -1 : 1; });
+    var returned = flows.filter(function (f) { return f.status === '已退回'; });
+    var box = $('pending-list');
+    if (!pending.length) box.innerHTML = '<p class="hint">目前沒有待確認的流水。</p>';
+    else {
+      box.innerHTML = pending.map(function (f) {
+        var opts = store.list('accounts').filter(function (a) { return a.entity === f.entity; })
+          .map(function (a) {
+            return '<option value="' + esc(a.name) + '"' + (a.name === f.account ? ' selected' : '') + '>' + esc(a.name) + '</option>';
+          }).join('');
+        var actions = '<div class="f-actions">'
+          + '<select id="pa-' + f.id + '"><option value="">（科目不變）</option>' + opts + '</select>'
+          + '<button class="btn btn-primary btn-sm" data-act="confirm" data-id="' + f.id + '">確認</button>'
+          + '<button class="btn btn-danger btn-sm" data-act="return" data-id="' + f.id + '">退回</button>'
+          + '</div>';
+        return flowCard(f, actions);
+      }).join('');
+    }
+    var rbox = $('returned-list');
+    if (!returned.length) rbox.innerHTML = '<p class="hint">沒有已退回的流水。</p>';
+    else {
+      rbox.innerHTML = returned.map(function (f) {
+        var actions = '<div class="f-actions"><button class="btn btn-ghost btn-sm" data-act="resend" data-id="' + f.id + '">重新送確認</button></div>';
+        return flowCard(f, actions);
+      }).join('');
+    }
+    updatePendingBadge();
+  }
+  function pendingAction(act, id) {
+    var f = store.get('flows', id);
+    if (!f) return;
+    if (act === 'confirm') {
+      var sel = $('pa-' + id);
+      if (sel && sel.value) {
+        f.account = sel.value;
+        var acc = store.list('accounts').filter(function (a) { return a.entity === f.entity && a.name === sel.value; })[0];
+        if (acc) f.nature = acc.nature;
+      }
+      if (!f.account) { toast('尚未指定科目，請先選科目再確認'); return; }
+      f.status = '已確認'; f.confirmedBy = currentUser.email; f.confirmedAt = nowIso();
+      toast('已確認 ' + id);
+    } else if (act === 'return') {
+      f.status = '已退回'; toast('已退回 ' + id);
+    } else if (act === 'resend') {
+      f.status = '待確認'; toast('已重新送確認 ' + id);
+    }
+    f.updatedAt = nowIso(); f.updatedBy = currentUser.email;
+    store.put('flows', f);
+    renderPending();
+  }
+
+  /* ================= 流水列表 ================= */
+  function renderList() {
+    var date = $('l-date').value || todayStr();
+    var entityFilter = $('l-entity').value;
+    var statusFilter = $('l-status').value;
+    var flows = store.list('flows');
+    var sum = C.summarize(flows, date);
+    var kpis = C.ENTITY_KEYS.map(function (k) {
+      var b = sum[k];
+      return '<div class="kpi"><div class="k-label">' + C.ENTITIES[k] + '（' + esc(date) + '）</div>'
+        + '<div class="k-value">' + fmt(b.net) + '</div>'
+        + '<div class="k-sub">進 ' + fmt(b.in) + '／出 ' + fmt(b.out) + '／' + b.count + ' 筆</div></div>';
+    }).join('');
+    kpis += '<div class="kpi"><div class="k-label">三主體合計</div><div class="k-value">' + fmt(sum.total.net) + '</div>'
+      + '<div class="k-sub">進 ' + fmt(sum.total.in) + '／出 ' + fmt(sum.total.out) + '／' + sum.total.count + ' 筆（不含已退回）</div></div>';
+    $('l-kpis').innerHTML = kpis;
+
+    var shown = flows.filter(function (f) {
+      if (f.date !== date) return false;
+      if (entityFilter && f.entity !== entityFilter) return false;
+      if (statusFilter && f.status !== statusFilter) return false;
+      return true;
+    }).sort(function (a, b) { return a.createdAt < b.createdAt ? -1 : 1; });
+    $('list-flows').innerHTML = shown.length
+      ? shown.map(function (f) { return flowCard(f, ''); }).join('')
+      : '<p class="hint">這一天沒有符合條件的流水。</p>';
+  }
+
+  /* ================= 主檔 ================= */
+  function renderMaster() {
+    var dims = store.list('dimensions');
+    var html = C.ENTITY_KEYS.map(function (k) {
+      var names = dims.filter(function (d) { return d.entity === k; }).map(function (d) { return esc(d.name); }).join('、');
+      return '<p style="margin:4px 0"><b>' + C.ENTITIES[k] + '</b>：' + (names || '（無）') + '</p>';
+    }).join('');
+    $('master-dimensions').innerHTML = html;
+    var cps = store.list('counterparties');
+    $('master-counterparties').innerHTML = cps.length
+      ? cps.map(function (cp) {
+          return '<p style="margin:4px 0">' + esc(cp.name) + ' <span class="hint">預設：'
+            + esc(cp.defaultEntity ? C.ENTITIES[cp.defaultEntity] : '不限主體') + '／'
+            + esc(cp.defaultAccount || '無') + '（' + esc(cp.defaultNature || '待確認') + '）</span></p>';
+        }).join('')
+      : '<p class="hint">尚無對象主檔。</p>';
+  }
+  function addDimension() {
+    var entity = $('m-dim-entity').value;
+    var name = String($('m-dim-name').value || '').trim();
+    if (!name) { toast('請輸入維度名稱'); return; }
+    var exists = store.list('dimensions').some(function (d) { return d.entity === entity && d.name === name; });
+    if (exists) { toast('此維度已存在'); return; }
+    store.put('dimensions', { id: 'dim-' + Date.now(), entity: entity, name: name, active: true });
+    $('m-dim-name').value = '';
+    fillDimensionSelect(); renderMaster(); toast('已新增維度：' + name);
+  }
+  function addCounterparty() {
+    var name = String($('m-cp-name').value || '').trim();
+    if (!name) { toast('請輸入對象名稱'); return; }
+    var exists = store.list('counterparties').some(function (c) { return c.name === name; });
+    if (exists) { toast('此對象已存在'); return; }
+    store.put('counterparties', {
+      id: 'cp-' + Date.now(), name: name,
+      defaultEntity: $('m-cp-entity').value || null,
+      defaultAccount: String($('m-cp-account').value || '').trim(),
+      defaultNature: '待確認'
+    });
+    $('m-cp-name').value = ''; $('m-cp-account').value = '';
+    fillCounterpartyList(); renderMaster(); toast('已新增對象：' + name);
+  }
+
+  function renderAll() { updatePendingBadge(); }
+
+  /* ================= 事件綁定 ================= */
+  function bind() {
+    $('btn-mock-login').addEventListener('click', mockLogin);
+    $('btn-google-login').addEventListener('click', googleLogin);
+    $('btn-logout').addEventListener('click', logout);
+    document.querySelectorAll('nav.tabs button').forEach(function (b) {
+      b.addEventListener('click', function () { switchTab(b.getAttribute('data-tab')); });
+    });
+    $('f-entity').addEventListener('change', function () { fillDimensionSelect(); refreshSuggestion(); });
+    ['f-counterparty', 'f-summary'].forEach(function (id) {
+      $(id).addEventListener('input', refreshSuggestion);
+    });
+    $('f-dir-in').addEventListener('click', function () { setDirection('in'); });
+    $('f-dir-out').addEventListener('click', function () { setDirection('out'); });
+    $('f-photo').addEventListener('change', function () { handlePhoto(this.files && this.files[0]); });
+    $('btn-save-flow').addEventListener('click', saveFlow);
+    $('tab-pending').addEventListener('click', function (ev) {
+      var btn = ev.target.closest('button[data-act]');
+      if (btn) pendingAction(btn.getAttribute('data-act'), btn.getAttribute('data-id'));
+    });
+    $('l-date').addEventListener('change', renderList);
+    $('l-entity').addEventListener('change', renderList);
+    $('l-status').addEventListener('change', renderList);
+    $('btn-add-dimension').addEventListener('click', addDimension);
+    $('btn-add-counterparty').addEventListener('click', addCounterparty);
+  }
+
+  /* ================= 啟動 ================= */
+  document.addEventListener('DOMContentLoaded', function () {
+    bind();
+    $('l-date').value = todayStr();
+    initStore().then(function () {
+      if (CFG.MODE === 'mock') {
+        var sess = mockSessionGet();
+        if (sess && CFG.ALLOWED_EMAILS.indexOf(sess.email) >= 0) enterApp({ email: sess.email });
+        else showLogin();
+      } else {
+        firebase.auth().onAuthStateChanged(function (user) {
+          if (user) {
+            if (CFG.ALLOWED_EMAILS.indexOf(user.email) < 0) {
+              $('login-err-fb').textContent = '此帳號不在白名單內。';
+              firebase.auth().signOut();
+              showLogin();
+              return;
+            }
+            firebaseLoginFlow(user).then(function () { enterApp({ email: user.email }); });
+          } else {
+            firebaseRestore().then(function (u) { if (!u) showLogin(); });
+          }
+        });
+      }
+    }).catch(function (e) {
+      console.error(e);
+      showLogin();
+    });
+  });
+})();
