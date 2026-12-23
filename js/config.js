@@ -52,6 +52,15 @@ var HJ_CONFIG = {
     frontdesk: []
   },
 
+  /* 簽核角色成員（電子簽核引擎用；簽核鏈定義在 seed 的 approvalChains，
+     門檻與步驟存 Firestore，主檔頁可查閱）。dept-head 待各單位主管名單確定後填入。 */
+  APPROVER_ROLES: {
+    boss: ['aliceben@huijucon.com'],
+    accounting: ['acnt08@huijucon.com', 'ac01@huijucon.com', 'acnt05@huijucon.com'],
+    'admin-manager': ['ac06@huijucon.com'],
+    'dept-head': []
+  },
+
   /* 本機 mock 模式的 localStorage 鍵名 */
   MOCK_DB_KEY: 'hj_acct_db_v1',
   MOCK_SESSION_KEY: 'hj_acct_mock_session'

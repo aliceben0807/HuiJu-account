@@ -15,7 +15,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var COLLECTIONS = ['flows', 'dimensions', 'counterparties', 'rules', 'accounts', 'bankAccounts'];
+  var COLLECTIONS = ['flows', 'dimensions', 'counterparties', 'rules', 'accounts', 'bankAccounts', 'approvalChains', 'approvals'];
 
   function deepCopy(o) { return JSON.parse(JSON.stringify(o)); }
   function emptyDb() {

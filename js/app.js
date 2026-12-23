@@ -147,6 +147,7 @@
     applyRoleUI();
     resetForm();
     renderAll();
+    switchTab('todo');
   }
   function logout() {
     if (CFG.MODE === 'mock') { mockSessionSet(null); location.reload(); return; }
@@ -160,9 +161,10 @@
     document.querySelectorAll('nav.tabs button').forEach(function (b) {
       b.classList.toggle('active', b.getAttribute('data-tab') === name);
     });
-    ['new', 'pending', 'list', 'master'].forEach(function (t) {
+    ['todo', 'new', 'pending', 'list', 'master'].forEach(function (t) {
       $('tab-' + t).classList.toggle('hidden', t !== name);
     });
+    if (name === 'todo') renderTodo();
     if (name === 'pending') renderPending();
     if (name === 'list') renderList();
     if (name === 'master') renderMaster();
@@ -380,12 +382,68 @@
     var b = $('pending-badge');
     b.textContent = n; b.classList.toggle('hidden', n === 0);
   }
+  var ROLE_LABELS = { boss: '老闆', accounting: '會計', 'admin-manager': '行政主管', 'dept-head': '單位主管' };
+  function logApproval(targetId, action) {
+    store.put('approvals', {
+      id: 'ap-' + Date.now() + '-' + Math.floor(Math.random() * 100000),
+      targetType: 'flow', targetId: targetId, action: action,
+      actor: currentUser.email, at: nowIso()
+    });
+  }
+  function renderTodo() {
+    if (!$('todo-approve')) return;
+    var flows = store.list('flows');
+    var chain = C.chainFor(store.list('approvalChains'), 'flow-confirm');
+    var me = currentUser ? currentUser.email : '';
+    var toApprove = flows.filter(function (f) {
+      return f.status === '待確認' && chain && C.canApprove(me, chain, f.amount, f.createdBy, CFG.APPROVER_ROLES);
+    }).sort(function (a, b) { return a.createdAt < b.createdAt ? -1 : 1; });
+    $('todo-approve').innerHTML = toApprove.length
+      ? '<p class="hint">共 ' + toApprove.length + ' 筆等您確認（到「待確認」頁處理）：</p>' + toApprove.slice(0, 5).map(function (f) { return flowCard(f, ''); }).join('')
+      : '<p class="hint">目前沒有等您確認的流水。</p>';
+    var mine = flows.filter(function (f) { return f.createdBy === me; })
+      .sort(function (a, b) { return a.createdAt > b.createdAt ? -1 : 1; });
+    var nP = mine.filter(function (f) { return f.status === '待確認'; }).length;
+    var nR = mine.filter(function (f) { return f.status === '已退回'; }).length;
+    $('todo-mine').innerHTML = '<p class="hint">待確認 ' + nP + ' 筆／已退回 ' + nR + ' 筆／共 ' + mine.length + ' 筆</p>'
+      + (mine.length ? mine.slice(0, 5).map(function (f) { return flowCard(f, ''); }).join('') : '<p class="hint">您還沒有送出過流水。</p>');
+    var logCard = $('todo-log-card');
+    if (C.roleCanConfirm(currentRole)) {
+      logCard.classList.remove('hidden');
+      var logs = store.list('approvals').slice().sort(function (a, b) { return a.at > b.at ? -1 : 1; }).slice(0, 8);
+      $('todo-log').innerHTML = logs.length
+        ? logs.map(function (l) {
+            return '<p style="margin:4px 0">' + esc(String(l.at || '').slice(0, 16).replace('T', ' ')) + '｜' + esc(l.actor || '') + ' 對流水 ' + esc(l.targetId || '') + '：<b>' + esc(l.action || '') + '</b></p>';
+          }).join('')
+        : '<p class="hint">尚無簽核紀錄。</p>';
+    } else {
+      logCard.classList.add('hidden');
+    }
+  }
+  function renderChains() {
+    var box = $('master-chains');
+    if (!box) return;
+    var chains = store.list('approvalChains');
+    if (!chains.length) { box.innerHTML = '<p class="hint">尚無簽核設定。</p>'; return; }
+    box.innerHTML = chains.map(function (c) {
+      var lines = (c.tiers || []).map(function (t, i) {
+        var roles = (t.roles || []).map(function (r) { return ROLE_LABELS[r] || r; }).join(' → ');
+        var range = (c.tiers.length > 1)
+          ? (t.upTo === null || t.upTo === undefined ? '超過 NT$' + fmt(c.tiers[i - 1].upTo) : (i === 0 ? 'NT$' + fmt(t.upTo) + ' 以下' : 'NT$' + fmt(c.tiers[i - 1].upTo) + '～' + fmt(t.upTo)))
+          : '全部金額';
+        return '<p style="margin:4px 0">' + range + '：' + esc(roles) + (c.mode === 'sequential' && t.roles.length > 1 ? '（依序簽核）' : '（任一人簽核）') + '</p>';
+      }).join('');
+      return '<p style="margin:8px 0 2px"><b>' + esc(c.formLabel || c.formType) + '</b></p>' + lines
+        + (c.note ? '<p class="hint">' + esc(c.note) + '</p>' : '');
+    }).join('');
+  }
   function renderPending() {
     var flows = store.list('flows');
     var pending = flows.filter(function (f) { return f.status === '待確認'; })
       .sort(function (a, b) { return a.createdAt < b.createdAt ? -1 : 1; });
     var returned = flows.filter(function (f) { return f.status === '已退回'; });
     var box = $('pending-list');
+    var chain = C.chainFor(store.list('approvalChains'), 'flow-confirm');
     if (!pending.length) box.innerHTML = '<p class="hint">目前沒有待確認的流水。</p>';
     else {
       box.innerHTML = pending.map(function (f) {
@@ -393,7 +451,10 @@
           .map(function (a) {
             return '<option value="' + esc(a.name) + '"' + (a.name === f.account ? ' selected' : '') + '>' + esc(a.name) + '</option>';
           }).join('');
-        var actions = C.roleCanConfirm(currentRole) ? '<div class="f-actions">'
+        var mine = f.createdBy === currentUser.email;
+        var actions = mine
+          ? '<p class="hint">本人送出的流水，依權責分離須由其他會計或老闆確認。</p>'
+          : (C.roleCanConfirm(currentRole) && (!chain || C.canApprove(currentUser.email, chain, f.amount, f.createdBy, CFG.APPROVER_ROLES))) ? '<div class="f-actions">'
           + '<select id="pa-' + f.id + '"><option value="">（科目不變）</option>' + opts + '</select>'
           + '<button class="btn btn-primary btn-sm" data-act="confirm" data-id="' + f.id + '">確認</button>'
           + '<button class="btn btn-danger btn-sm" data-act="return" data-id="' + f.id + '">退回</button>'
@@ -405,14 +466,22 @@
     if (!returned.length) rbox.innerHTML = '<p class="hint">沒有已退回的流水。</p>';
     else {
       rbox.innerHTML = returned.map(function (f) {
-        var actions = C.roleCanConfirm(currentRole) ? '<div class="f-actions"><button class="btn btn-ghost btn-sm" data-act="resend" data-id="' + f.id + '">重新送確認</button></div>' : '';
+        var actions = (f.createdBy === currentUser.email)
+          ? '<div class="f-actions"><button class="btn btn-ghost btn-sm" data-act="resend" data-id="' + f.id + '">重新送確認</button></div>' : '';
         return flowCard(f, actions);
       }).join('');
     }
     updatePendingBadge();
   }
   function pendingAction(act, id) {
-    if (!C.roleCanConfirm(currentRole)) { toast('您的權限不能確認或退回流水'); return; }
+    if (act !== 'resend' && !C.roleCanConfirm(currentRole)) { toast('您的權限不能確認或退回流水'); return; }
+    if (act !== 'resend') {
+      var chain = C.chainFor(store.list('approvalChains'), 'flow-confirm');
+      var target = store.get('flows', id);
+      if (chain && target && !C.canApprove(currentUser.email, chain, target.amount, target.createdBy, CFG.APPROVER_ROLES)) {
+        toast('依簽核設定，您不能簽核這筆流水'); return;
+      }
+    }
     var f = store.get('flows', id);
     if (!f) return;
     if (act === 'confirm') {
@@ -424,11 +493,12 @@
       }
       if (!f.account) { toast('尚未指定科目，請先選科目再確認'); return; }
       f.status = '已確認'; f.confirmedBy = currentUser.email; f.confirmedAt = nowIso();
+      logApproval(id, '確認');
       toast('已確認 ' + id);
     } else if (act === 'return') {
-      f.status = '已退回'; toast('已退回 ' + id);
+      f.status = '已退回'; logApproval(id, '退回'); toast('已退回 ' + id);
     } else if (act === 'resend') {
-      f.status = '待確認'; toast('已重新送確認 ' + id);
+      f.status = '待確認'; logApproval(id, '重新送確認'); toast('已重新送確認 ' + id);
     }
     f.updatedAt = nowIso(); f.updatedBy = currentUser.email;
     store.put('flows', f);
@@ -479,6 +549,7 @@
             + esc(cp.defaultAccount || '無') + '（' + esc(cp.defaultNature || '待確認') + '）</span></p>';
         }).join('')
       : '<p class="hint">尚無對象主檔。</p>';
+    renderChains();
   }
   function addDimension() {
     var entity = $('m-dim-entity').value;
@@ -505,7 +576,7 @@
     fillCounterpartyList(); renderMaster(); toast('已新增對象：' + name);
   }
 
-  function renderAll() { updatePendingBadge(); }
+  function renderAll() { updatePendingBadge(); renderTodo(); }
 
   /* 重新整理：向伺服器重讀全部資料並重繪（主檔被改過、或想看最新狀態時用，不需登出） */
   function refreshData() {
@@ -516,7 +587,7 @@
         $('f-dimension').value = dimBefore;
       }
       fillCounterpartyList();
-      renderPending(); renderList(); renderMaster();
+      renderPending(); renderList(); renderMaster(); renderTodo();
       updatePendingBadge();
       toast('已重新整理，資料為最新');
     };
@@ -533,6 +604,8 @@
     $('btn-google-login').addEventListener('click', googleLogin);
     $('btn-logout').addEventListener('click', logout);
     $('btn-refresh').addEventListener('click', refreshData);
+    $('todo-go-pending').addEventListener('click', function () { switchTab('pending'); });
+    $('todo-go-new').addEventListener('click', function () { switchTab('new'); });
     document.querySelectorAll('nav.tabs button').forEach(function (b) {
       b.addEventListener('click', function () { switchTab(b.getAttribute('data-tab')); });
     });
@@ -597,9 +670,11 @@
       return storeReady;
     }
     function seedIfEmpty() {
-      if (store.list('dimensions').length > 0) return Promise.resolve();
+      var need = ['dimensions', 'counterparties', 'rules', 'accounts', 'bankAccounts', 'approvalChains']
+        .filter(function (coll) { return store.list(coll).length === 0; });
+      if (!need.length) return Promise.resolve();
       return fetch('seed.json').then(function (r) { return r.json(); }).then(function (seed) {
-        ['flows', 'dimensions', 'counterparties', 'rules', 'accounts', 'bankAccounts'].forEach(function (coll) {
+        need.forEach(function (coll) {
           (seed[coll] || []).forEach(function (item) { store.put(coll, item); });
         });
       }).catch(function (e) { console.error('種子匯入失敗', e); });

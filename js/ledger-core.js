@@ -155,12 +155,41 @@
   function roleCanConfirm(role) { return role === 'admin'; }
   function roleCanManageMaster(role) { return role === 'admin'; }
 
+  /* ---------- 電子簽核引擎（地基，2026-12-23） ---------- */
+  function chainFor(chains, formType) {
+    return (chains || []).filter(function (c) { return c.formType === formType; })[0] || null;
+  }
+  function tierFor(chain, amount) {
+    if (!chain || !chain.tiers) return null;
+    for (var i = 0; i < chain.tiers.length; i++) {
+      var t = chain.tiers[i];
+      if (t.upTo === null || t.upTo === undefined || amount <= t.upTo) return t;
+    }
+    return null;
+  }
+  function approverEmails(tier, roleMembers) {
+    var out = [];
+    if (!tier || !roleMembers) return out;
+    (tier.roles || []).forEach(function (r) {
+      (roleMembers[r] || []).forEach(function (e) { if (out.indexOf(e) < 0) out.push(e); });
+    });
+    return out;
+  }
+  /* 能否簽核：必須在該金額級距的簽核名單內，且不能簽核自己送出的單（權責分離） */
+  function canApprove(email, chain, amount, submitterEmail, roleMembers) {
+    if (!email || email === submitterEmail) return false;
+    var tier = tierFor(chain, amount);
+    if (!tier) return false;
+    return approverEmails(tier, roleMembers).indexOf(email) >= 0;
+  }
+
   return {
     ENTITIES: ENTITIES, ENTITY_KEYS: ENTITY_KEYS,
     PAY_METHODS: PAY_METHODS, ACCOUNT_REQUIRED_METHODS: ACCOUNT_REQUIRED_METHODS,
     NATURES: NATURES, SOURCES: SOURCES, STATUSES: STATUSES,
     genFlowId: genFlowId, validateFlow: validateFlow, buildInternalPair: buildInternalPair,
     roleForEmail: roleForEmail, roleEntities: roleEntities, roleCanConfirm: roleCanConfirm, roleCanManageMaster: roleCanManageMaster,
+    chainFor: chainFor, tierFor: tierFor, approverEmails: approverEmails, canApprove: canApprove,
     suggest: suggest, summarize: summarize
   };
 });
