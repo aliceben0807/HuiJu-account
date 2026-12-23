@@ -31,7 +31,8 @@ var HJ_CONFIG = {
     'aliceben@huijucon.com',
     'acnt08@huijucon.com',
     'ac01@huijucon.com',
-    'acnt05@huijucon.com'
+    'acnt05@huijucon.com',
+    'ac06@huijucon.com'
   ],
 
   /* 角色分工（與 _worker.js 的登入名單、firestore.rules 必須同步維護）：
@@ -47,7 +48,7 @@ var HJ_CONFIG = {
       'ac01@huijucon.com',
       'acnt05@huijucon.com'
     ],
-    clerk: [],
+    clerk: ['ac06@huijucon.com'],
     frontdesk: []
   },
 
