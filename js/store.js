@@ -91,15 +91,33 @@
   function FirestoreStore(firebase) {
     this.fs = firebase.firestore();
     this.cache = null; // { coll: {id: obj} }
+    this.scope = null;  // { role, email }：依角色限制載入範圍（與 Rules 對應）
   }
+  FirestoreStore.prototype.setScope = function (scope) { this.scope = scope; };
   FirestoreStore.prototype.init = function () {
     var self = this, db = emptyDb();
-    var jobs = COLLECTIONS.map(function (coll) {
-      return self.fs.collection(coll).get().then(function (snap) {
-        snap.forEach(function (doc) { db[coll][doc.id] = doc.data(); });
-      });
-    });
+    var jobs = COLLECTIONS.map(function (coll) { return self._loadCollection(coll, db); });
     return Promise.all(jobs).then(function () { self.cache = db; return self; });
+  };
+  FirestoreStore.prototype._loadCollection = function (coll, db) {
+    var self = this, fs = this.fs;
+    function collect(query) {
+      return query.get().then(function (snap) {
+        snap.forEach(function (doc) { db[coll][doc.id] = doc.data(); });
+      }).catch(function (e) { console.warn('集合讀取略過（權限或網路）', coll, e && e.code); });
+    }
+    var role = this.scope && this.scope.role;
+    if (coll === 'bankAccounts' && role && role !== 'admin') return Promise.resolve();
+    if (coll === 'flows' && role === 'clerk') {
+      return Promise.all([
+        collect(fs.collection('flows').where('entity', '==', 'utilities')),
+        collect(fs.collection('flows').where('createdBy', '==', this.scope.email))
+      ]);
+    }
+    if (coll === 'flows' && role === 'frontdesk') {
+      return collect(fs.collection('flows').where('entity', '==', 'hotel'));
+    }
+    return collect(fs.collection(coll));
   };
   FirestoreStore.prototype._coll = function (coll) {
     if (!this.cache) throw new Error('store not initialized');

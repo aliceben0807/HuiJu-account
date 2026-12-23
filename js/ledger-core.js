@@ -138,11 +138,29 @@
     return [a, b];
   }
 
+  /* ---------- 角色權限（UI 過濾用；真正把關在 Firestore Rules） ---------- */
+  function roleForEmail(email, roles) {
+    if (!email || !roles) return null;
+    if ((roles.admin || []).indexOf(email) >= 0) return 'admin';
+    if ((roles.clerk || []).indexOf(email) >= 0) return 'clerk';
+    if ((roles.frontdesk || []).indexOf(email) >= 0) return 'frontdesk';
+    return null;
+  }
+  function roleEntities(role) {
+    if (role === 'admin') return ENTITY_KEYS.slice();
+    if (role === 'clerk') return ['utilities'];
+    if (role === 'frontdesk') return ['hotel'];
+    return [];
+  }
+  function roleCanConfirm(role) { return role === 'admin'; }
+  function roleCanManageMaster(role) { return role === 'admin'; }
+
   return {
     ENTITIES: ENTITIES, ENTITY_KEYS: ENTITY_KEYS,
     PAY_METHODS: PAY_METHODS, ACCOUNT_REQUIRED_METHODS: ACCOUNT_REQUIRED_METHODS,
     NATURES: NATURES, SOURCES: SOURCES, STATUSES: STATUSES,
     genFlowId: genFlowId, validateFlow: validateFlow, buildInternalPair: buildInternalPair,
+    roleForEmail: roleForEmail, roleEntities: roleEntities, roleCanConfirm: roleCanConfirm, roleCanManageMaster: roleCanManageMaster,
     suggest: suggest, summarize: summarize
   };
 });

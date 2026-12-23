@@ -34,6 +34,23 @@ var HJ_CONFIG = {
     'acnt05@huijucon.com'
   ],
 
+  /* 角色分工（與 _worker.js 的登入名單、firestore.rules 必須同步維護）：
+     admin     老闆＋會計：全部主體可看可改、可確認／退回、可維護主檔。
+     clerk     行政（水電服務紀錄登記）：只看／只能新增水電部流水與內部結算雙邊草稿，
+               不能確認、不能看銀行帳戶主檔。慧琦的信箱取得後填入此清單。
+     frontdesk 櫃檯：只看／只能新增飯店部流水，不能確認。櫃檯信箱取得後填入。
+     新增 clerk／frontdesk 信箱時，也要同步加進 ALLOWED_EMAILS（登入名單）。 */
+  ROLES: {
+    admin: [
+      'aliceben@huijucon.com',
+      'acnt08@huijucon.com',
+      'ac01@huijucon.com',
+      'acnt05@huijucon.com'
+    ],
+    clerk: [],
+    frontdesk: []
+  },
+
   /* 本機 mock 模式的 localStorage 鍵名 */
   MOCK_DB_KEY: 'hj_acct_db_v1',
   MOCK_SESSION_KEY: 'hj_acct_mock_session'

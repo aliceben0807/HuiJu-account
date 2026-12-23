@@ -10,6 +10,7 @@
   var C = window.HJCore, S = window.HJStore, CFG = window.HJ_CONFIG;
   var store = null;
   var currentUser = null;   // { email }
+  var currentRole = 'admin'; // admin／clerk／frontdesk（UI 過濾；把關在 Rules）
   var formDirection = 'in';
   var formPhotoDataUrl = '';
 
@@ -115,11 +116,35 @@
       : '正式模式：Google 登入白名單＋伺服器端 session（90 天）';
     if (isMock && CFG.ALLOWED_EMAILS.length) $('login-email').value = CFG.ALLOWED_EMAILS[0];
   }
+  function applyRoleUI() {
+    var entities = C.roleEntities(currentRole);
+    function scopeSelect(id, keepAll, allLabel) {
+      var sel = $(id); if (!sel) return;
+      var cur = sel.value;
+      sel.innerHTML = '';
+      if (keepAll) { var o = document.createElement('option'); o.value = ''; o.textContent = allLabel; sel.appendChild(o); }
+      entities.forEach(function (k) {
+        var op = document.createElement('option'); op.value = k; op.textContent = C.ENTITIES[k]; sel.appendChild(op);
+      });
+      if (cur && entities.indexOf(cur) >= 0) sel.value = cur;
+    }
+    scopeSelect('f-entity', false);
+    scopeSelect('l-entity', true, '全部主體');
+    scopeSelect('m-dim-entity', false);
+    scopeSelect('m-cp-entity', true, '不限');
+    if (entities.length && entities.indexOf($('f-entity').value) < 0) $('f-entity').value = entities[0];
+    if (!C.roleCanManageMaster(currentRole)) {
+      var mb = document.querySelector('button[data-tab="master"]');
+      if (mb) mb.classList.add('hidden');
+    }
+  }
   function enterApp(user) {
     currentUser = user;
+    currentRole = C.roleForEmail(user.email, CFG.ROLES) || 'admin';
     $('hdr-user').textContent = user.email;
     $('view-login').classList.add('hidden');
     $('view-app').classList.remove('hidden');
+    applyRoleUI();
     resetForm();
     renderAll();
   }
@@ -368,11 +393,11 @@
           .map(function (a) {
             return '<option value="' + esc(a.name) + '"' + (a.name === f.account ? ' selected' : '') + '>' + esc(a.name) + '</option>';
           }).join('');
-        var actions = '<div class="f-actions">'
+        var actions = C.roleCanConfirm(currentRole) ? '<div class="f-actions">'
           + '<select id="pa-' + f.id + '"><option value="">（科目不變）</option>' + opts + '</select>'
           + '<button class="btn btn-primary btn-sm" data-act="confirm" data-id="' + f.id + '">確認</button>'
           + '<button class="btn btn-danger btn-sm" data-act="return" data-id="' + f.id + '">退回</button>'
-          + '</div>';
+          + '</div>' : '';
         return flowCard(f, actions);
       }).join('');
     }
@@ -380,13 +405,14 @@
     if (!returned.length) rbox.innerHTML = '<p class="hint">沒有已退回的流水。</p>';
     else {
       rbox.innerHTML = returned.map(function (f) {
-        var actions = '<div class="f-actions"><button class="btn btn-ghost btn-sm" data-act="resend" data-id="' + f.id + '">重新送確認</button></div>';
+        var actions = C.roleCanConfirm(currentRole) ? '<div class="f-actions"><button class="btn btn-ghost btn-sm" data-act="resend" data-id="' + f.id + '">重新送確認</button></div>' : '';
         return flowCard(f, actions);
       }).join('');
     }
     updatePendingBadge();
   }
   function pendingAction(act, id) {
+    if (!C.roleCanConfirm(currentRole)) { toast('您的權限不能確認或退回流水'); return; }
     var f = store.get('flows', id);
     if (!f) return;
     if (act === 'confirm') {
@@ -416,13 +442,13 @@
     var statusFilter = $('l-status').value;
     var flows = store.list('flows');
     var sum = C.summarize(flows, date);
-    var kpis = C.ENTITY_KEYS.map(function (k) {
+    var kpis = C.ENTITY_KEYS.filter(function (k) { return C.roleEntities(currentRole).indexOf(k) >= 0; }).map(function (k) {
       var b = sum[k];
       return '<div class="kpi"><div class="k-label">' + C.ENTITIES[k] + '（' + esc(date) + '）</div>'
         + '<div class="k-value">' + fmt(b.net) + '</div>'
         + '<div class="k-sub">進 ' + fmt(b.in) + '／出 ' + fmt(b.out) + '／' + b.count + ' 筆</div></div>';
     }).join('');
-    kpis += '<div class="kpi"><div class="k-label">三主體合計</div><div class="k-value">' + fmt(sum.total.net) + '</div>'
+    kpis += '<div class="kpi"><div class="k-label">全部合計</div><div class="k-value">' + fmt(sum.total.net) + '</div>'
       + '<div class="k-sub">進 ' + fmt(sum.total.in) + '／出 ' + fmt(sum.total.out) + '／' + sum.total.count + ' 筆（不含已退回）</div></div>';
     $('l-kpis').innerHTML = kpis;
 
@@ -588,6 +614,7 @@
           showLogin();
           return;
         }
+        store.setScope({ role: C.roleForEmail(user.email, CFG.ROLES) || 'admin', email: user.email });
         firebaseLoginFlow(user).then(function () { diag('session 已確認'); return ensureStore(); }).then(function () {
           diag('資料載入完成');
           enterApp({ email: user.email });
