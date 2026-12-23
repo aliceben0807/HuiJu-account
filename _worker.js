@@ -25,7 +25,8 @@ const ALLOWED_EMAILS = [
   'aliceben@huijucon.com',
   'acnt08@huijucon.com',
   'ac01@huijucon.com',
-  'acnt05@huijucon.com'
+  'acnt05@huijucon.com',
+  'ac06@huijucon.com'
   // TODO: 三位會計（王佳雲、李雅婷、李念慈）的 Google 信箱，待使用者提供後加入，
   //       並同步 frontend/js/config.js 與 firestore.rules 三處。
 ];

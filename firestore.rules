@@ -8,7 +8,7 @@
 // 部署方式：Firebase Console → Firestore Database → 規則，整份貼上後發布。
 // 新增／移除帳號時，四處必須同步：本檔、frontend/_worker.js（登入名單）、
 //   frontend/js/config.js（ALLOWED_EMAILS＋ROLES）。
-// clerk／frontdesk 名單目前為空，取得慧琦（行政）與櫃檯的 Google 信箱後填入。
+// clerk 名單：林慧琦 ac06@（行政主管，2026-12-23 加入）；frontdesk 名單尚空，櫃檯信箱待補。
 rules_version = '2';
 
 service cloud.firestore {
@@ -27,7 +27,7 @@ service cloud.firestore {
     }
     function isClerk() {
       return signedIn() && request.auth.token.email in [
-        // 行政（慧琦）信箱待補
+        'ac06@huijucon.com'
       ];
     }
     function isFrontdesk() {
