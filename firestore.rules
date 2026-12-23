@@ -1,49 +1,84 @@
-// 惠鉅每日收支入口 — Firestore Security Rules
-// 存取控制的唯一把關點：僅「已驗證信箱」且信箱在白名單內的登入者可以讀寫
-// 本系統的 collections；其餘路徑、未登入者一律拒絕。
+// 惠鉅每日收支入口 — Firestore Security Rules（角色權限版，2026-12-23）
+// 存取控制的唯一把關點。角色分三級：
+//   admin     老闆＋三位會計：全部集合可讀寫（含銀行帳戶主檔）、可確認／退回。
+//   clerk     行政（水電服務紀錄登記）：流水僅能讀水電部＋自己建立的；
+//             僅能新增水電部流水與內部結算雙邊草稿（狀態固定「待確認」）；
+//             不能修改／刪除任何流水（不能確認）；主檔僅能讀、銀行帳戶主檔完全不可見。
+//   frontdesk 櫃檯：流水僅能讀／新增飯店部；不能確認；主檔僅能讀、銀行帳戶不可見。
 // 部署方式：Firebase Console → Firestore Database → 規則，整份貼上後發布。
-// 新增／移除授權帳號時，三處白名單必須同步：
-//   本檔、frontend/_worker.js、frontend/js/config.js
-// TODO: 三位會計（王佳雲、李雅婷、李念慈）的 Google 信箱待使用者提供後加入。
+// 新增／移除帳號時，四處必須同步：本檔、frontend/_worker.js（登入名單）、
+//   frontend/js/config.js（ALLOWED_EMAILS＋ROLES）。
+// clerk／frontdesk 名單目前為空，取得慧琦（行政）與櫃檯的 Google 信箱後填入。
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function isAllowedUser() {
-      return request.auth != null
-        && request.auth.token.email_verified == true
-        && request.auth.token.email in [
-          'aliceben@huijucon.com',
-          'acnt08@huijucon.com',
-          'ac01@huijucon.com',
-          'acnt05@huijucon.com'
-        ];
+    function signedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
     }
+    function isAdmin() {
+      return signedIn() && request.auth.token.email in [
+        'aliceben@huijucon.com',
+        'acnt08@huijucon.com',
+        'ac01@huijucon.com',
+        'acnt05@huijucon.com'
+      ];
+    }
+    function isClerk() {
+      return signedIn() && request.auth.token.email in [
+        // 行政（慧琦）信箱待補
+      ];
+    }
+    function isFrontdesk() {
+      return signedIn() && request.auth.token.email in [
+        // 櫃檯信箱待補
+      ];
+    }
+    function anyRole() { return isAdmin() || isClerk() || isFrontdesk(); }
 
     // 流水紀錄
     match /flows/{flowId} {
-      allow read, write: if isAllowedUser();
+      allow read: if isAdmin()
+        || (isClerk() && (resource.data.entity == 'utilities'
+                          || resource.data.createdBy == request.auth.token.email))
+        || (isFrontdesk() && resource.data.entity == 'hotel');
+      allow create: if isAdmin()
+        || (isClerk()
+            && request.resource.data.createdBy == request.auth.token.email
+            && request.resource.data.status == '待確認'
+            && (request.resource.data.entity == 'utilities'
+                || (request.resource.data.payMethod == '內部結算'
+                    && request.resource.data.counterparty == '水電部')))
+        || (isFrontdesk()
+            && request.resource.data.entity == 'hotel'
+            && request.resource.data.createdBy == request.auth.token.email
+            && request.resource.data.status == '待確認');
+      allow update, delete: if isAdmin();
     }
-    // 維度主檔（工地／棟別／物件單位）
+    // 維度主檔（工地／棟別／物件單位）：登記者需要讀名稱，維護限 admin
     match /dimensions/{docId} {
-      allow read, write: if isAllowedUser();
+      allow read: if anyRole();
+      allow write: if isAdmin();
     }
     // 對象主檔
     match /counterparties/{docId} {
-      allow read, write: if isAllowedUser();
+      allow read: if anyRole();
+      allow write: if isAdmin();
     }
     // 分類規則庫
     match /rules/{docId} {
-      allow read, write: if isAllowedUser();
+      allow read: if anyRole();
+      allow write: if isAdmin();
     }
     // 科目主檔
     match /accounts/{docId} {
-      allow read, write: if isAllowedUser();
+      allow read: if anyRole();
+      allow write: if isAdmin();
     }
-    // 銀行帳戶主檔
+    // 銀行帳戶主檔：僅 admin（老闆＋會計）
     match /bankAccounts/{docId} {
-      allow read, write: if isAllowedUser();
+      allow read, write: if isAdmin();
     }
 
     // 其他所有路徑一律拒絕
