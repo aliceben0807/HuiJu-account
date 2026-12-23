@@ -43,7 +43,7 @@
     var adapter = new S.LocalStorageAdapter(CFG.MOCK_DB_KEY);
     store = new S.MockStore(adapter);
     if (adapter.load()) { store.init({}); return Promise.resolve(); }
-    return fetch(https://script.google.com/a/macros/huijucon.com/s/AKfycbzdRhHdBjLcc2g0NHfwEk2RX2xrjbTvkIULlH4tRIELObetJfzy6RpIA_xkhEudIZs/exec).then(function (r) { return r.json(); }).then(function (seed) {
+    return fetch('seed.json').then(function (r) { return r.json(); }).then(function (seed) {
       store.init(seed);
     });
   }
