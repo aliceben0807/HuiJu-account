@@ -137,14 +137,32 @@
     <button class="btn btn-light btn-sm" id="btn-logout">登出</button>
   </header>
   <nav class="tabs">
-    <button data-tab="new" class="active">新增流水</button>
+    <button data-tab="todo" class="active">待辦</button>
+    <button data-tab="new">新增流水</button>
     <button data-tab="pending">待確認<span class="badge hidden" id="pending-badge">0</span></button>
     <button data-tab="list">流水列表</button>
     <button data-tab="master">主檔</button>
   </nav>
   <main>
+    <!-- ===== 待辦（首頁） ===== -->
+    <section id="tab-todo">
+      <div class="card">
+        <h3>待我確認</h3>
+        <div id="todo-approve"></div>
+        <button class="btn btn-ghost btn-sm" id="todo-go-pending">前往待確認</button>
+      </div>
+      <div class="card">
+        <h3>我送出的流水</h3>
+        <div id="todo-mine"></div>
+        <button class="btn btn-ghost btn-sm" id="todo-go-new">新增流水</button>
+      </div>
+      <div class="card hidden" id="todo-log-card">
+        <h3>最近簽核紀錄</h3>
+        <div id="todo-log"></div>
+      </div>
+    </section>
     <!-- ===== 新增流水 ===== -->
-    <section id="tab-new">
+    <section id="tab-new" class="hidden">
       <div class="fld">
         <label>憑證照片（拍照或選圖，可後補）</label>
         <input type="file" id="f-photo" accept="image/*" capture="environment">
@@ -251,6 +269,11 @@
       <button class="btn btn-ghost" id="btn-add-dimension">新增維度</button>
       <h3 class="sec">對象主檔（歷來分類預設）</h3>
       <div id="master-counterparties"></div>
+      <div class="card">
+        <h3>簽核設定</h3>
+        <div id="master-chains"></div>
+        <p class="hint">簽核鏈與金額門檻由系統設定維護；需要調整時請告知管理者。</p>
+      </div>
       <div class="fld"><label for="m-cp-name">新增對象名稱</label><input id="m-cp-name" placeholder="例：廠商／通路名稱"></div>
       <div class="row2">
         <div class="fld"><label for="m-cp-entity">預設主體（可空）</label>

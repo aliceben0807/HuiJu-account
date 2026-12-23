@@ -1,6 +1,6 @@
 // 惠鉅每日收支入口 — Service Worker（僅快取 App 外殼，資料不快取）
-// v3：JS 檔案一律走網路不經快取，避免程式更新後瀏覽器仍跑舊版（2026-12-22 登入問題教訓）。
-const CACHE = 'hj-acct-v3';
+// v4：待辦首頁＋簽核引擎上線，換版號清掉舊外殼快取。JS 一律走網路不經快取（v3 起）。
+const CACHE = 'hj-acct-v4';
 const SHELL = ['/', '/index.html', '/seed.json', '/manifest.webmanifest'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

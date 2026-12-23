@@ -423,5 +423,69 @@
    "priority": 30,
    "type": "keyword"
   }
- ]
+ ],
+ "approvalChains": [
+  {
+   "id": "chain-flow-confirm",
+   "formType": "flow-confirm",
+   "formLabel": "會計流水確認",
+   "tiers": [
+    {
+     "upTo": null,
+     "roles": [
+      "accounting",
+      "boss"
+     ]
+    }
+   ],
+   "mode": "any",
+   "note": "會計或老闆任一人確認即可；送出人不能確認自己的流水。"
+  },
+  {
+   "id": "chain-purchase",
+   "formType": "purchase",
+   "formLabel": "採購請購",
+   "tiers": [
+    {
+     "upTo": 10000,
+     "roles": [
+      "dept-head"
+     ]
+    },
+    {
+     "upTo": 50000,
+     "roles": [
+      "dept-head",
+      "admin-manager"
+     ]
+    },
+    {
+     "upTo": null,
+     "roles": [
+      "dept-head",
+      "admin-manager",
+      "boss"
+     ]
+    }
+   ],
+   "mode": "sequential",
+   "note": "金額門檻為初版建議（第 1 期採購模組上線前可再調整）。"
+  },
+  {
+   "id": "chain-leave",
+   "formType": "leave",
+   "formLabel": "請假申請",
+   "tiers": [
+    {
+     "upTo": null,
+     "roles": [
+      "dept-head"
+     ]
+    }
+   ],
+   "mode": "any",
+   "note": "單位主管核准，人事備查（第 3 期人事模組）。"
+  }
+ ],
+ "approvals": []
 }

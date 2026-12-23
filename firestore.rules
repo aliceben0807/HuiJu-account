@@ -54,7 +54,14 @@ service cloud.firestore {
             && request.resource.data.entity == 'hotel'
             && request.resource.data.createdBy == request.auth.token.email
             && request.resource.data.status == '待確認');
-      allow update, delete: if isAdmin();
+      // 更新：admin 全權；送出人本人僅能把「已退回」的自有流水改回「待確認」（重新送出），且只能改狀態欄位
+      allow update: if isAdmin()
+        || ((isClerk() || isFrontdesk())
+            && resource.data.createdBy == request.auth.token.email
+            && resource.data.status == '已退回'
+            && request.resource.data.status == '待確認'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']));
+      allow delete: if isAdmin();
     }
     // 維度主檔（工地／棟別／物件單位）：登記者需要讀名稱，維護限 admin
     match /dimensions/{docId} {
@@ -79,6 +86,17 @@ service cloud.firestore {
     // 銀行帳戶主檔：僅 admin（老闆＋會計）
     match /bankAccounts/{docId} {
       allow read, write: if isAdmin();
+    }
+    // 簽核鏈設定：所有角色可讀（簽核引擎與待辦頁需要），維護限 admin
+    match /approvalChains/{docId} {
+      allow read: if anyRole();
+      allow write: if isAdmin();
+    }
+    // 簽核軌跡（稽核用）：僅 admin 可讀；任何角色只能以本人名義新增；不得修改或刪除
+    match /approvals/{docId} {
+      allow read: if isAdmin();
+      allow create: if anyRole() && request.resource.data.actor == request.auth.token.email;
+      allow update, delete: if false;
     }
 
     // 其他所有路徑一律拒絕
