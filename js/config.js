@@ -32,7 +32,8 @@ var HJ_CONFIG = {
     'acnt08@huijucon.com',
     'ac01@huijucon.com',
     'acnt05@huijucon.com',
-    'ac06@huijucon.com'
+    'ac06@huijucon.com',
+    'ac09@huijucon.com'
   ],
 
   /* 角色分工（與 _worker.js 的登入名單、firestore.rules 必須同步維護）：
@@ -48,7 +49,7 @@ var HJ_CONFIG = {
       'ac01@huijucon.com',
       'acnt05@huijucon.com'
     ],
-    clerk: ['ac06@huijucon.com'],
+    clerk: ['ac06@huijucon.com', 'ac09@huijucon.com'],
     frontdesk: []
   },
 
@@ -57,7 +58,7 @@ var HJ_CONFIG = {
   APPROVER_ROLES: {
     boss: ['aliceben@huijucon.com'],
     accounting: ['acnt08@huijucon.com', 'ac01@huijucon.com', 'acnt05@huijucon.com'],
-    'admin-manager': ['ac06@huijucon.com'],
+    'admin-manager': ['ac06@huijucon.com', 'ac09@huijucon.com'],
     'dept-head': []
   },
 
